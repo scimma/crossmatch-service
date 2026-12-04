@@ -31,6 +31,10 @@ branch; they are recorded here for the maintainer.
   version link to a nonexistent `releases/tag/0.0.0`. The plan defers
   app-version sourcing to build/deploy time (Outstanding Questions). Revisit
   before the version link is meaningful in PROD.
+  **Resolved** in scimma/crossmatch-service#97 (v0.10.1): `APP_VERSION` now
+  comes from the deployed image tag, and the `release_url` filter links only a
+  full semver release, never the `0.0.0` sentinel. See
+  `docs/solutions/design-patterns/wire-deployed-image-tag-into-footer-version.md`.
 
 ## Low-value / convention-consistent
 

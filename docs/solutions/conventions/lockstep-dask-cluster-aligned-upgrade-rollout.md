@@ -195,6 +195,7 @@ r9 blip versus PROD's clean r0.
 
 ## Related
 
+- Gitops repo, `docs/solutions/runtime-errors/lsdb-hats-original-schema-version-skew.md` — the failure this guards against, seen for real: an lsdb 0.9.0 / hats 0.9.2 skew between the app and the Dask cluster raised an `original_schema` TypeError and silently mismarked alerts MATCHED.
 - `docs/solutions/conventions/dependency-pin-upgrade-pattern-2026-05-12.md` — the
   pin-site half of a cluster-aligned upgrade (the four atomic pin sites in the app repo
   + local verification order). This doc is the deploy/rollout complement: same failure

@@ -208,7 +208,8 @@
   value: {{ .Values.web.django_debug | default "false" | quote }}
 # Footer deploy version: the tag this pod runs, so the footer reports (and links,
 # for a semver release) the deployed version instead of the 0.0.0 placeholder.
-# Kept in sync with the deployed gitops chart's web env.
+# The deployed gitops chart sets the same value on every app pod via its common env;
+# this in-repo chart sets it on web only.
 - name: APP_VERSION
   value: {{ .Values.common.image.tag | quote }}
 # run_web.sh runs collectstatic, so WhiteNoise serves the collected/compressed

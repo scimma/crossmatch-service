@@ -239,7 +239,7 @@ sequenceDiagram
     C->>V: GET ?cursor=<next_cursor>
     V->>S: page_size, cursor (opaque, passed through unchanged)
     S->>P: decode_cursor -> keyset + pinned ctx
-    S->>S: re-validate decoded time_field/detail/window; reject if explicit params conflict (400)
+    S->>S: re-validate decoded time_field/detail/window, reject if explicit params conflict (400)
     S->>S: keyset predicate resumes after (t0,id0)
     S-->>C: next page (next_cursor=null when exhausted)
 ```
