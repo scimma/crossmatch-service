@@ -80,6 +80,12 @@ matches are published over Hopskotch (Kafka, via hop-client). Active development
 - **No spatial overlap is normal, not an error.** A catalog whose footprint misses the batch
   raises "Catalogs do not overlap"; the loop logs and continues (e.g. DES Y6 Gold yields no
   matches outside its southern footprint).
+- **Long-running ORM loops must recycle their DB connection.** Django recycles connections only
+  around requests and Celery tasks, so a consumer, poller or `manage.py` loop that keeps a
+  connection open wedges on "the connection is closed" after a server-side disconnect, until the
+  pod restarts. Route ORM writes through a helper that calls `close_old_connections()` per work
+  unit, as the brokers do via `ingest_alert`. See
+  `docs/solutions/runtime-errors/consumer-loop-stale-db-connection.md`.
 
 ## Git workflow
 - **Machine-account repo.** Remotes (confirm with `git remote -v`; all HTTPS):
@@ -109,8 +115,10 @@ matches are published over Hopskotch (Kafka, via hop-client). Active development
   PROD clusters; per-workload overlays live under `apps/` (`crossmatch-service`, `dask`,
   `monitoring`, `oauth2-proxy`).
 - **Release/deploy flow:** tagging this app repo (`v*.*.*`) builds and publishes the image to
-  the GitLab registry; deploying then means bumping the pinned image tag (and `APP_VERSION`) in
-  the gitops overlay for the target cluster and letting ArgoCD sync. The gitops repo carries the
+  the GitLab registry; deploying then means bumping the pinned image tag (`common.image.tag`;
+  the chart derives `APP_VERSION` from it, so there is no separate bump) in the gitops overlay
+  for the target cluster. DEV syncs on merge; PROD also needs a promotion tag (gitops
+  `docs/prod-promotion-runbook.md`). The gitops repo carries the
   same maintainer-only push/merge restrictions as this one.
 
 ## Don't

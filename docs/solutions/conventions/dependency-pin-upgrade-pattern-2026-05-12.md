@@ -106,6 +106,7 @@ The regenerated lock header changed from `pip-compile --output-file=...` to `pip
 
 ## Related
 
+- Gitops repo, `docs/solutions/runtime-errors/lsdb-hats-original-schema-version-skew.md` — the failure this guards against, seen for real: an lsdb 0.9.0 / hats 0.9.2 skew between the app and the Dask cluster raised an `original_schema` TypeError and silently mismarked alerts MATCHED.
 - `docs/brainstorms/2026-05-12-upgrade-lsdb-to-0-9-0-requirements.md` — requirements doc that drove the upgrade; states the fail-fast check's lsdb gap and the smoke run's load-bearing role explicitly.
 - `docs/plans/2026-05-12-001-refactor-lsdb-upgrade-0-9-0-plan.md` — executed plan; definitive line-numbered record of the three pin sites and the full verification checklist.
 - `docs/brainstorms/2026-04-20-fail-fast-dask-version-check-requirements.md` — background on why version drift causes opaque pickle failures.
