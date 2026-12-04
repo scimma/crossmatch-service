@@ -42,7 +42,7 @@ env var, a template filter decides whether it earns a link, and the footer
 template renders one branch or the other.
 
 **1. The version comes from the environment, with a sentinel fallback.**
-`crossmatch/project/settings.py:10`:
+the `APP_VERSION` setting in `crossmatch/project/settings.py`:
 
 ```python
 APP_VERSION = os.getenv('APP_VERSION', '0.0.0')
@@ -52,8 +52,8 @@ APP_VERSION = os.getenv('APP_VERSION', '0.0.0')
 (see the filter below), so an unset environment degrades to honest plain text
 rather than a fabricated link.
 
-**2. The Helm chart injects the running image tag.** In the `web.env` block,
-`kubernetes/charts/crossmatch-service/templates/_helpers.yaml:163-164`:
+**2. The Helm chart injects the running image tag.** In the in-repo chart's `web.env` define,
+`kubernetes/charts/crossmatch-service/templates/_helpers.yaml`:
 
 ```yaml
 - name: APP_VERSION
@@ -63,8 +63,10 @@ rather than a fabricated link.
 The tag the pod runs *is* the version the footer reports. There is no separate
 version file, constant, or build-time string to keep in sync — drift is
 structurally impossible because both the running code and the footer derive from
-the same `common.image.tag`. (The deployed gitops chart lives in a separate repo
-and mirrors this same injection; the in-repo chart above is the reference copy.)
+the same `common.image.tag`. (The deployed gitops chart, in a separate repo, is the
+authoritative one: it sets `APP_VERSION` from `common.image.tag` in its `common.env`
+define, so every app pod gets it, not only web. The in-repo chart sets it on web
+only, and its "kept in sync with the gitops web env" comment is out of date.)
 
 **3. Local compose defaults to a non-release value.**
 `docker/docker-compose.yaml`:
@@ -112,8 +114,11 @@ the unset `0.0.0`, or a partial version like `0.10` — returns an empty string.
 
 The displayed text is always the raw version; only whether it is wrapped in an
 `<a>` depends on `release_url` being non-empty. (The version reaches the template
-as `service.app_version` from per-view context routed through the app's single
-live-config seam, not a direct settings read in the template.)
+as `service.app_version` from `web/config.service_config()`, which reads
+`core.provenance.service_version()`, not a direct settings read in the template.
+The same reader feeds the API's `provenance` block, the MCP server-info `version`,
+the API docs and `llms.txt`, and `replay_run`'s snapshot, so all of them report the
+image tag.)
 
 The behavior is pinned by `crossmatch/tests/test_web_footer.py`: the filter unit
 tests `test_release_url_semver_gets_v_prefixed_release_link` (semver →

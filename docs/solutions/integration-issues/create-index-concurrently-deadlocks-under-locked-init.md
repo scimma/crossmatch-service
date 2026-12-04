@@ -39,7 +39,7 @@ waits**. A running statement holds a transaction snapshot (`backend_xmin`) open 
 backend -- even with `autocommit=True`, because the snapshot is pinned for the duration
 of the statement, not the transaction.
 
-The three ingest consumers race for the one advisory lock at startup. The winner runs
+The ingest consumers (antares, lasair, pittgoogle on PROD; plus babamul on DEV) race for the one advisory lock at startup. The winner runs
 `migrate`; the losers park on `pg_advisory_lock()`, each pinning a snapshot.
 
 `CREATE INDEX CONCURRENTLY` must wait for every transaction whose snapshot predates its
@@ -54,7 +54,7 @@ Circular wait. `pg_blocking_pids` shows the loop directly
 deadlock detector does not cover a CIC virtualxid wait, so nothing aborts it.
 
 Only the ingest consumers run `locked_init` (via `entrypoints/django_init.sh`);
-celery-worker, celery-beat, and web do not, which is why exactly the three consumers
+celery-worker, celery-beat, and web do not, which is why only the ingest consumers
 appear in the wait chain.
 
 ## Diagnosis (how to confirm it live)
@@ -87,7 +87,7 @@ while True:
     granted = conn.execute("SELECT pg_try_advisory_lock(%s)", [LOCK_ID]).fetchone()[0]
     if granted:
         break
-    self.stdout.write("Initialization lock held by another container; retrying...")
+    self.stdout.write(f"Initialization lock held by another container; retrying in {poll_interval}s...")
     time.sleep(poll_interval)
 ```
 
@@ -104,6 +104,9 @@ ArgoCD `selfHeal: true`, first suspend automation or the scale-down is reverted:
 ```bash
 kubectl -n argocd patch application crossmatch-service --type merge \
   -p '{"spec":{"syncPolicy":{"automated":null}}}'
+# first find the migrator (the advisory-lock holder) with the query above; scale every
+# OTHER ingest consumer to 0. At first occurrence the migrator was pittgoogle-consumer;
+# babamul-consumer exists on DEV only.
 kubectl -n crossmatch-service scale statefulset lasair-consumer antares-consumer --replicas=0
 # terminate their now-orphaned (dead-pod) backends if the sessions linger:
 #   select pg_terminate_backend(pid) from pg_stat_activity where query like '%pg_advisory_lock%';
@@ -118,7 +121,9 @@ kubectl -n argocd patch application crossmatch-service --type merge \
   `locked_init` is safe now that waiters do not pin snapshots. It is still good practice
   to run concurrent-index migrations in a quiet window: a long-running *application*
   transaction (celery/web) that predates the CIC will also stall it -- that is a normal
-  CIC property, independent of this deadlock.
+  CIC property, independent of this deadlock. Migration 0012 (`0012_tnsobject_name_idx`)
+  followed this pattern; as its docstring notes, an interrupted concurrent build leaves an
+  INVALID index behind, so drop it and restart one ingest consumer to re-apply it.
 - A stronger structural option (not taken in 0.9.1) is to run schema migrations from a
   single dedicated migration Job / initContainer instead of N racing consumers, which
   removes the race entirely. That is a gitops chart change rather than an image change.

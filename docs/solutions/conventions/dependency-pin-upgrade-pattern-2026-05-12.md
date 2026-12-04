@@ -2,14 +2,14 @@
 title: "Atomic multi-site dependency pinning for cluster-aligned package upgrades"
 date: 2026-05-12
 last_updated: 2026-09-25
-category: docs/solutions/conventions/
+category: conventions
 module: dependency_management
 problem_type: convention
 component: development_workflow
 severity: medium
 applies_when:
   - Upgrading any Python package pinned in requirements.base.txt / requirements.lock and docker-compose.yaml EXTRA_PIP_PACKAGES
-  - Realigning local docker-compose Dask pins with the remote EKS Dask cluster
+  - Realigning local docker-compose Dask pins with the deployed Dask cluster (gitops apps/dask)
   - Performing a drop-in maintenance bump where no source-code API changes are expected
   - Upgrading a version-critical package that must match the Dask cluster (e.g., lsdb/hats), now guarded by the off-boundary startup check
   - Regenerating requirements.lock when pip-compile fails with ResolutionImpossible after a base-pin bump, or when the lock header changes unexpectedly
@@ -23,7 +23,7 @@ tags: [dependency-management, dask-cluster, docker-compose, lsdb, version-pinnin
 
 The crossmatch service pins dependency versions in four places: the application requirements file (`requirements.base.txt`), the compiled lockfile (`crossmatch/requirements.lock`, which the runtime image is actually built from), and the `EXTRA_PIP_PACKAGES` environment variable on each of the two local docker-compose Dask services (scheduler and worker). This spread of pin sites exists because the runtime image and the local docker-compose scheduler/worker containers must all carry the same package set as the application layer, AND the same package set must match the remote Dask cluster the service offloads to. (That cluster was historically a colleague-operated EKS cluster whose environment changed out-of-band; it is now our own gitops-managed `apps/dask` deployment running the same crossmatch image, so its version is controlled by the image tag we ship — its rollout alignment is a separate convention, see Related.)
 
-A fail-fast Dask version check at celery worker startup (`crossmatch/core/dask.py`, `_VERSION_CHECK_PACKAGES`) compares a curated list of serialization-critical packages between the local client and the connected scheduler/workers — but it does not cover every dependency. Notably, it does not cover `lsdb`. This combination — scattered pin sites, a remote cluster whose state changes out-of-band, and a version check with deliberate scope limits — creates a specific failure mode: a developer who doesn't know all four pin sites exist, or who updates them in separate commits, will either leave the local stack in a transiently broken state, ship an image built from a lockfile that drifted from the declared pins, or leave drift undetected until a runtime smoke run exercises it.
+A fail-fast Dask version check at celery worker startup (`crossmatch/core/dask.py`, `_VERSION_CHECK_PACKAGES`) compares a curated list of serialization-critical packages between the local client and the connected scheduler/workers — but it does not cover every dependency. It does not cover `lsdb`/`hats`; a separate off-boundary check (`_check_off_boundary_versions`) does. This combination — scattered pin sites, a remote cluster whose state changes out-of-band, and a version check with deliberate scope limits — creates a specific failure mode: a developer who doesn't know all four pin sites exist, or who updates them in separate commits, will either leave the local stack in a transiently broken state, ship an image built from a lockfile that drifted from the declared pins, or leave drift in a package outside both checks undetected until the replay or a smoke run exercises it.
 
 ## Guidance
 
@@ -31,7 +31,7 @@ A fail-fast Dask version check at celery worker startup (`crossmatch/core/dask.p
    - `crossmatch/requirements.base.txt` — the application-layer pip pin (the human-edited source of truth).
    - `crossmatch/requirements.lock` — the compiled lockfile, regenerated from the base file with `pip-compile --strip-extras --output-file=requirements.lock requirements.base.txt`. **The runtime image is built from this file** — `docker/Dockerfile` installs `requirements.lock`, not `requirements.base.txt` — and a lock that drifts from the base file fails a dedicated lock-drift CI check, so it must be regenerated in the same commit as any base-pin change.
    - `docker/docker-compose.yaml`, `dask-scheduler` service, `EXTRA_PIP_PACKAGES` string — the local scheduler container pin.
-   - `docker/docker-compose.yaml`, `dask-worker` service, `EXTRA_PIP_PACKAGES` string — the local worker container pin.
+   - `docker/docker-compose.yaml`, `dask-worker` service, `EXTRA_PIP_PACKAGES` string — the local worker container pin. (Both strings currently pin lsdb, hats, nested-pandas, numpy and pandas, plus unpinned s3fs.)
 
    Splitting these across commits is unsafe: the local docker-compose stack's fail-fast version check fires at celery worker startup against whichever pins are currently in tree, so a commit that updates the application pin but not the container pins (or vice versa) will trip the check and fail until the remaining sites are updated.
 
@@ -40,8 +40,8 @@ A fail-fast Dask version check at celery worker startup (`crossmatch/core/dask.p
 3. **Follow the verification path in order, and treat the smoke run as load-bearing.**
    1. Confirm pip can resolve the new pin without conflict. Run inside Python 3.12 — a venv or a container. Host Python 3.10 fails pip resolution because `django>=6.0,<6.1` in `crossmatch/requirements.base.txt` requires Python 3.12+.
    2. Start the local docker-compose Dask stack (scheduler + worker) and confirm clean startup with no version-check failures.
-   3. Run the pytest suite (`python -m pytest`, in-container per `docs/developer.md`) as a low-cost sanity check, but do not treat a clean result as meaningful signal for *dependency alignment* — the unit tests exercise app logic, not the remote Dask serialization round-trip, so the smoke run (step 5) is what actually catches version drift.
-   4. Start a celery worker against the remote EKS cluster and confirm the fail-fast check reports all compared packages aligned.
+   3. Run the pytest suite (`python -m pytest`, in-container per `docs/developer.md`) as a low-cost sanity check, but do not treat a clean result as meaningful signal for *dependency alignment* — the unit tests exercise app logic, not the remote Dask serialization round-trip, so version drift is caught by the startup checks (step 4) and the replay (step 6).
+   4. Start a celery worker against the deployed Dask cluster (gitops `apps/dask`, DEV) and confirm the fail-fast check reports all compared packages aligned.
    5. Run a single-alert end-to-end smoke run against the hosted HATS catalogs. This is the only verification surface that exercises the full round-trip including any packages outside the fail-fast scope.
    6. **Before PROD, replay historical alerts on DEV** (`docs/runbooks/crossmatch-replay.md`): take a baseline snapshot of a PROD alert sample before the DEV rollout, a candidate snapshot after it, and compare them. The upgrade is ready for PROD when every difference group in the report is explained in the gitops PROD promotion MR (not the app PR: images are built only from release tags, so the app PR merges before a candidate replay can exist). This replaces a clean live DEV batch as the load-bearing gate: it needs no live alerts, and it compares what the service would *publish*, which a smoke run that merely completes cannot show.
 
@@ -73,7 +73,7 @@ If `requirements.base.txt` moves but `crossmatch/requirements.lock` is not regen
 
 - When bumping any package that appears in `EXTRA_PIP_PACKAGES` in `docker/docker-compose.yaml`, regardless of whether it is in the fail-fast check scope.
 - When upgrading a package whose version must align with the remote Dask cluster (now our own gitops `apps/dask`, running the same image) — advance the cluster's image tag in lockstep with the app's, and roll the cluster before the app (see the lockstep-rollout convention in Related).
-- On drop-in maintenance bumps (no expected API changes) and on bumps that carry breaking API changes alike — the distinction affects whether source-code edits accompany the pin bump, not whether the three-site atomic pattern applies.
+- On drop-in maintenance bumps (no expected API changes) and on bumps that carry breaking API changes alike — the distinction affects whether source-code edits accompany the pin bump, not whether the four-site atomic pattern applies.
 - When the remote cluster has already been upgraded and the local pins are lagging (the "catch up" case) — same atomicity requirement.
 
 ## Examples

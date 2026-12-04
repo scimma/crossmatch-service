@@ -53,7 +53,8 @@ Set a hostPort-safe update strategy in the Traefik chart values (top-level
 surging:
 
 ```yaml
-# argocd-apps/traefik.yaml  (spec.source.helm.valuesObject)
+# argocd-apps/traefik.yaml (DEV) and argocd-apps/traefik-prod.yaml (PROD),
+# spec.source.helm.valuesObject -- both carry it
 updateStrategy:
   type: RollingUpdate
   rollingUpdate:
@@ -66,8 +67,8 @@ bind the freed hostPort (if the surfaces are already down, the per-node blip is 
 
 ```bash
 kubectl -n traefik delete pod <stuck-Pending-surge-pod>    # remove the wedged surge pod
-for p in <old-pod-node-1> <old-pod-node-2> <old-pod-node-3>; do
-  kubectl -n traefik delete pod "$p"        # DaemonSet recreates with the new template
+for p in $(kubectl -n traefik get pods -l app.kubernetes.io/name=traefik -o name); do
+  kubectl -n traefik delete "$p"            # one per node; DaemonSet recreates with the new template
 done
 kubectl -n traefik rollout status ds/traefik
 ```

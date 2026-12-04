@@ -71,7 +71,7 @@ commit, advance:
 - `apps/crossmatch-service/values-<env>.yaml` → `common.image.tag`
 - `apps/dask/values-<env>.yaml` → `image.tag`
 
-Both overlays already carry the reminder in their comments ("Keep in lockstep with…").
+The base `apps/dask/values.yaml` and both `values-prod.yaml` overlays carry the reminder ("Keep in lockstep with…"); the DEV overlays do not.
 The base `apps/dask/values.yaml` tag is only a transition-safe default; the effective
 tag comes from the overlay. This is also the app's own convention — the fail-fast guard
 and `CLAUDE.md`'s dependency-pin rule exist precisely because version skew silently
@@ -87,12 +87,14 @@ and passes on the **first** try, with no CrashLoop.
 
   ```
   kubectl apply -f argocd-apps/dask-prod.yaml           # roll the cluster first
-  # wait: scheduler + all workers Running on the new tag (e.g. 0.11.0)
+  # wait: scheduler + all workers Running on the new image tag (e.g. 0.11.0)
   kubectl apply -f argocd-apps/crossmatch-service-prod.yaml
   ```
 
   (the gitops repo's `docs/prod-promotion-runbook.md` step 3 stresses applying crossmatch-service and
-  dask **together** so a partial promotion never leaves new-app-against-old-cluster.
+  dask **together** so a partial promotion never leaves new-app-against-old-cluster;
+  its command block lists crossmatch-service first, so for a cluster-aligned upgrade run
+  the dask apply first.
   Dask-first is the safe refinement of "together": it satisfies the same lockstep
   requirement while also guaranteeing the guard passes on the first attempt. Both tag
   edits still ship in one reviewed commit and one release tag; only the two `kubectl
@@ -101,7 +103,7 @@ and passes on the **first** try, with no CrashLoop.
 - **DEV** (auto-sync `targetRevision: HEAD`): you *cannot* fully control order. A push
   bumps both DEV tags at once and ArgoCD auto-syncs each Application on its own; the app
   can roll ahead of the cluster. Accept that the guard may CrashLoop transiently until
-  the cluster catches up (see below), or manually stage the sync (sync dask-dev first,
+  the cluster catches up (see below), or manually stage the sync (sync the `dask` Application, from `argocd-apps/dask-dev.yaml`, first,
   wait, then let crossmatch-service-dev sync) if you want to avoid the blip.
 
 **(3) Bracket the DEV rollout with replays before promoting to PROD.** Take the
@@ -169,7 +171,7 @@ Dask version drift detected drifted_packages=[
 ```
 
 `_fail_fast()` fired; the pod CrashLoopBackOffed and restarts climbed **r1 … r9**. Once
-the Dask cluster finished rolling to **0.11.0**, the next guard run logged:
+the Dask cluster finished rolling to image tag **0.11.0** (lsdb 0.10.4), the next guard run logged:
 
 ```
 Dask cluster verified worker_count=2
@@ -180,7 +182,7 @@ stale `helm.valueFiles` and initially ignored `values-dev.yaml`, so the cluster 
 roll until `kubectl apply -f argocd-apps/dask-dev.yaml` — see the related pitfall above.)
 
 **PROD — cluster rolled first (dask-first → clean r0).** The `dask-prod` Application was
-applied **first**; after the PROD Dask cluster (scheduler + 4 workers) reached **0.11.0**,
+applied **first**; after the PROD Dask cluster (scheduler + 4 workers) reached image tag **0.11.0**,
 `crossmatch-service-prod` was applied. The celery worker's guard saw an aligned cluster
 and passed on the first attempt — no CrashLoop, restart count **r0**:
 
@@ -197,9 +199,7 @@ r9 blip versus PROD's clean r0.
   pin-site half of a cluster-aligned upgrade (the four atomic pin sites in the app repo
   + local verification order). This doc is the deploy/rollout complement: same failure
   domain (app/cluster lsdb/hats skew, same `crossmatch/core/dask.py` guard), non-overlapping
-  remedy. Note: that doc's claim that lsdb drift surfaces "only [via] a runtime smoke
-  run" predates the `_check_off_boundary_versions` guard, which now fails fast on lsdb
-  skew at startup.
+  remedy.
 - `docs/solutions/conventions/argocd-apps-applied-manually.md` — why editing/committing
   an ArgoCD Application does not update the live one (`kubectl apply` needed), which
   underpins the DEV-auto-sync vs PROD-tag-pinned rollout contrast and the stale-`valueFiles`

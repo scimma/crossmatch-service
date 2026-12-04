@@ -47,14 +47,12 @@ plus stuck-timer reclaim path.
 `except Exception` in the task's call tree catches it. Worse, the crossmatch code
 classifies read failures **by message text / class name walked across the
 exception chain**, not by type. `is_transient_read_error(exc)` (in
-`crossmatch/matching/catalog.py:63`) delegates to `_transient_read_signature`
-(`crossmatch/matching/catalog.py:40`), which walks `cur.__cause__ or
-cur.__context__` (`crossmatch/matching/catalog.py:59`) and matches each link's
-`f'{type(cur).__name__}: {cur}'` against `_TRANSIENT_READ_SIGNATURES`
-(`crossmatch/matching/catalog.py:29`). This design exists on purpose: it lets the
+`crossmatch/matching/catalog.py`) delegates to `_transient_read_signature`,
+which walks `cur.__cause__ or
+cur.__context__` and matches each link's
+`f'{type(cur).__name__}: {cur}'` against `_TRANSIENT_READ_SIGNATURES`. This design exists on purpose: it lets the
 raw aiohttp disconnect and fsspec's confusing `TypeError`-wrapped form both
-resolve to the underlying transient signature (see the module docstring at
-`crossmatch/matching/catalog.py:13` and the two related docs below).
+resolve to the underlying transient signature (see the comment above `_TRANSIENT_READ_SIGNATURES` and the two related docs below).
 
 The soft limit can fire *while a transient read error is being handled* — inside
 `_read_with_retry`'s retry loop, or inside `.compute()` while lsdb/fsspec is
@@ -63,15 +61,15 @@ in-flight transient onto `SoftTimeLimitExceeded.__context__`. The message-based
 classifier then walks that chain, matches the transient's name, and concludes the
 `SoftTimeLimitExceeded` is a retryable/skippable transient:
 
-- in `_read_with_retry` it gets **retried** (`crossmatch/matching/catalog.py:94`),
+- in `_read_with_retry` it gets **retried**,
 - in the per-catalog handler it gets **skipped** as a flaky catalog
-  (`crossmatch/tasks/crossmatch.py:118`),
+  (now in `compute_crossmatch`),
 - and in the per-row build loop the bare `except Exception: continue`
-  (`crossmatch/tasks/crossmatch.py:190`) swallows it outright with no chain needed
+  (now `_catalog_records`) swallows it outright with no chain needed
   at all.
 
 In every case the exception never reaches the outer `except Exception` that
-reverts alerts to `INGESTED` and re-raises (`crossmatch/tasks/crossmatch.py:247`).
+reverts alerts to `INGESTED` and re-raises (the outer handler in `crossmatch_batch`).
 
 ## What didn't work
 
@@ -97,7 +95,7 @@ Guard `SoftTimeLimitExceeded` **by type** and re-raise it, placing the guard
 classification, in all three places. Type-matching short-circuits ahead of the
 chain-walking classifier.
 
-Per-catalog handler (`crossmatch/tasks/crossmatch.py:93`):
+Per-catalog handler (shape as shipped; now in `compute_crossmatch`, which sets an `outcome` with if/elif/else instead of `continue`, same logic):
 
 ```python
 try:
@@ -114,7 +112,7 @@ except Exception as exc:
     continue
 ```
 
-Per-row build loop (`crossmatch/tasks/crossmatch.py:185`):
+Per-row build loop (`_catalog_records`):
 
 ```python
 except SoftTimeLimitExceeded:
@@ -124,7 +122,7 @@ except Exception:
     continue
 ```
 
-Retry wrapper (`crossmatch/matching/catalog.py:87`):
+Retry wrapper (`_read_with_retry` in `crossmatch/matching/catalog.py`):
 
 ```python
 try:
@@ -144,8 +142,8 @@ Order matters in each block: because `except` clauses are tried top-to-bottom an
 the broad `except Exception` (and the classification inside it) or it never gets a
 chance to match.
 
-Shipped in v0.8.0 (origin PR #20, "auto-recover fast after a worker is
-hard-killed mid-batch", merged upstream). The per-catalog guard and the
+Shipped in v0.8.0 (scimma/crossmatch-service#87, "auto-recover fast after a
+worker is hard-killed mid-batch"). The per-catalog guard and the
 `_read_with_retry` guard landed in review-fix commits within that PR, after the
 initial fix covered only the task-level handlers.
 
@@ -170,6 +168,11 @@ inspection is not.
   matters most anywhere classification is done by message text or by walking
   `__cause__`/`__context__`, because chaining will otherwise disguise the soft
   limit as whatever was in flight.
+- The pattern has spread with the code: on `main` the same type-guard also
+  precedes the broad handlers in `_compute_tns_enrichment`,
+  `_persist_tns_associations`, `_prepare_object_records`,
+  `_write_object_records`, `_classify_catalog` and `_skymap_moc`. A new broad
+  `except` on the batch path needs one too.
 - Add a regression test that raises `SoftTimeLimitExceeded` **chained from a
   representative transient** and asserts it propagates (reverts / is not
   retried), not merely a bare-exception test. The bare case passes even with the

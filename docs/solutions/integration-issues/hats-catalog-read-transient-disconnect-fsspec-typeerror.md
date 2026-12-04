@@ -20,8 +20,9 @@ tags: [lsdb, hats, fsspec, aiohttp, serverdisconnected, retry, crossmatch]
 # Transient data.lsdb.io disconnects surface as a cryptic fsspec TypeError, not a network error
 
 ## Problem
-The DES / DELVE / SkyMapper HATS catalogs are served over HTTP from
-`data.lsdb.io` (Gaia is on S3). That host intermittently drops the connection
+The DES / DELVE / SkyMapper HATS catalogs were served over HTTP from
+`data.lsdb.io` (Gaia was on S3; DES and DELVE have since moved there too, so
+only SkyMapper DR4 is still on `data.lsdb.io`). That host intermittently drops the connection
 mid parquet byte-range read. The failure surfaces as a confusing `TypeError`
 that never mentions the network, and — with no retry on the read — a single
 transient blip on one catalog failed the entire multi-catalog crossmatch batch.
@@ -58,7 +59,11 @@ immediately, so the fail-loud contract in `tasks/crossmatch.py` is preserved
 
 Match the transient by **class name**, walking `__cause__`/`__context__`, so both
 the raw `aiohttp` error and its fsspec-wrapped `TypeError` are caught without
-importing aiohttp (`matching/catalog.py`):
+importing aiohttp (`matching/catalog.py`). The snippet shows the original
+shape; the code has since been refactored into `_transient_read_signature`
+(returns the matched signature or `None`) behind the public
+`is_transient_read_error`, and `FileNotFoundError` joined the signatures (see the
+flaky-endpoint doc below):
 
 ```python
 _TRANSIENT_READ_SIGNATURES = (
@@ -78,7 +83,8 @@ def _is_transient_read_error(exc):
 ```
 
 Attempts and backoff are env-configurable (`CROSSMATCH_READ_RETRIES` default 3,
-`CROSSMATCH_READ_RETRY_BACKOFF_SECONDS`). Set retries to 1 to disable.
+`CROSSMATCH_READ_RETRY_BACKOFF_SECONDS`, default 1.0 s, linear: `backoff * attempt`).
+Set retries to 1 to disable.
 
 ## Why This Works
 The disconnect is transient (a dropped/stale HTTP keep-alive from `data.lsdb.io`,
@@ -95,14 +101,12 @@ whose type is useless but whose message still contains `ServerDisconnectedError`
   overlap") not retried.
 - Treat every reused remote connection as droppable and add bounded retry/recycle
   at the boundary. This is the third instance of the same theme this cycle — see
-  [[consumer-loop-stale-db-connection]] (Django DB connection recycling) and the
-  Cinder/attached-volume recovery in
-  [[postgres-disk-full-cinder-volume-expansion-recovery]].
+  [[consumer-loop-stale-db-connection]] (Django DB connection recycling).
 - This only mitigates `data.lsdb.io` flakiness; persistent failure is an upstream
   host problem to raise with the LSDB data service, not an app bug.
 
 ## Related Issues
-- Fixed in commit on branch `fix/catalog-read-transient-retry`.
+- Landed in scimma/crossmatch-service#77.
 - Fail-loud crossmatch design that this retry sits in front of: `tasks/crossmatch.py`.
 - [Celery soft time limit silently swallowed by the transient-read exception classifier](soft-time-limit-swallowed-by-exception-classifier.md)
   — the `__cause__`/`__context__` class-name walk introduced here (later refactored

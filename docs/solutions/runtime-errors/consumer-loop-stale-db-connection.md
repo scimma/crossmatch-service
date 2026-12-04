@@ -19,17 +19,17 @@ tags: [django, database, psycopg, close-old-connections, conn-health-checks, kaf
 # Broker consumers wedge on "the connection is closed" because the management-command loop never recycles the DB connection
 
 ## Problem
-The broker consumers (`lasair`, `antares`, `pittgoogle`) run as long-lived Django
+The broker consumers (`lasair`, `antares`, `pittgoogle`, and since v0.19.0 `babamul`) run as long-lived Django
 management-command loops (`run_*_ingest`) that call the shared
 `brokers.ingest_alert`. After Postgres severed the process's cached DB
 connection, every subsequent ingest raised psycopg's "the connection is closed"
-and never recovered, silently halting alert ingest across all three brokers
+and never recovered, silently halting alert ingest across all brokers
 until the pods were restarted.
 
 ## Symptoms
 - `Error consuming Lasair alert: the connection is closed` logged once per backoff cycle, indefinitely, at a fixed ~60s cadence (the capped backoff `_BACKOFF_MAX`). The steady cadence is the tell that `poll()` returns immediately and the failure is downstream, not in Kafka.
 - `django.db.utils.OperationalError: the connection is closed` raised from `Alert.objects.get_or_create` / `AlertDelivery.objects.get_or_create` inside `ingest_alert`.
-- All three consumers affected identically (shared ingest path), while the pods stayed `Running` with 0 restarts and a fresh `psycopg.connect()` from inside the pod succeeded — proving the DB was healthy and the connection was individually dead-and-cached.
+- All consumers affected identically (shared ingest path), while the pods stayed `Running` with 0 restarts and a fresh `psycopg.connect()` from inside the pod succeeded — proving the DB was healthy and the connection was individually dead-and-cached.
 
 ## What Didn't Work
 - Reading the error as a Kafka/broker fault. `confluent_kafka.poll()` reports transport errors via `msg.error()`, never by raising the natural-language string "the connection is closed" — that wording is psycopg3's, so the failure is in the DB path, not the consumer's Kafka client.
@@ -92,7 +92,8 @@ because Celery recycles connections per task and the consumers did not.
 - Any new long-running Django loop that touches the ORM outside the request/task lifecycle (Kafka/pub-sub consumers, pollers, daemons, custom `manage.py` commands) must recycle connections per work unit with `close_old_connections()`. Route ORM writes through a shared helper (as the brokers do via `ingest_alert`) so the recycle lives in exactly one place.
 - Keep `CONN_HEALTH_CHECKS = True` set so reused connections self-heal after a server-side disconnect.
 - Regression test: `crossmatch/tests/test_ingest.py::test_ingest_recovers_from_severed_connection` severs the socket behind Django's back (`connection.connection.close()`) under `@pytest.mark.django_db(transaction=True)` — no wrapping atomic block, matching the consumers' autocommit context — then asserts the next `ingest_alert` succeeds. Verified the same setup raises "the connection is closed" without the fix.
+- A consumer that retries DB errors in place (`_ingest_with_retry` in `brokers/babamul/consumer.py`) must retry by calling `ingest_alert` again, so every attempt passes through the recycle; `tests/test_babamul_consumer.py` covers it.
 
 ## Related Issues
-- Fixed in commit `0bb9804` on branch `fix/consumer-db-connection-recycle` (origin PR #11).
+- Fixed in commit `fd75949`, landed via scimma/crossmatch-service#76 (merge `817ac14`).
 - `docs/solutions/developer-experience/query-dev-database-via-docker-exec.md` — reaching the dev Postgres to confirm DB health during this kind of investigation.
