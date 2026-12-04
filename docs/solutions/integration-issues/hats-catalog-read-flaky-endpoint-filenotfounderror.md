@@ -20,8 +20,9 @@ tags: [lsdb, hats, fsspec, filenotfounderror, retry, crossmatch, des]
 # A flaky data.lsdb.io read surfaces as FileNotFoundError for a file that exists, and stalls the whole pipeline
 
 ## Problem
-The DES / DELVE / SkyMapper HATS catalogs are served over HTTP from
-`data.lsdb.io`. When that host is slow and jittery under a large batch's
+The DES / DELVE / SkyMapper HATS catalogs were served over HTTP from
+`data.lsdb.io` (DES and DELVE have since moved to `s3://stpubdata`; only
+SkyMapper DR4 is still served from `data.lsdb.io`). When that host is slow and jittery under a large batch's
 concurrent parquet range reads, the connection drops mid-read and `fsspec`
 re-surfaces the drop as `FileNotFoundError(url)` — for a file that is actually
 present. The crossmatch retry helper covered `ServerDisconnectedError` and its
@@ -94,11 +95,11 @@ error modes that *should* fail loud do not use this class:
   404 / not-found.
 - This only mitigates `data.lsdb.io` flakiness; sustained slowness or errors are
   an upstream host problem to raise with the LSDB data service, not an app bug.
-- Note the pipeline-level blast radius: because a single catalog's hard failure
-  reverts the *entire* multi-catalog batch (fail-loud design in
-  `tasks/crossmatch.py`), one flaky catalog halts all throughput. If flakiness
-  recurs, consider making a batch commit the catalogs that succeeded rather than
-  discarding them all.
+- The pipeline-level blast radius this incident exposed (one flaky catalog
+  reverting the whole multi-catalog batch) has since been addressed:
+  `compute_crossmatch` now skips a catalog whose transient retries run out
+  (`CATALOG_SKIPPED`, published payload marked `partial`), and the batch reverts
+  only when every catalog errored. Non-transient errors still fail loud.
 
 ## Related Issues
 - Companion to [[hats-catalog-read-transient-disconnect-fsspec-typeerror]] — same
@@ -109,7 +110,7 @@ error modes that *should* fail loud do not use this class:
   whose `SoftTimeLimitExceeded`, once `__context__`-chained onto an in-flight
   transient, got mis-classified as retryable by that same walk. The fix is a
   type-guard that re-raises `SoftTimeLimitExceeded` ahead of the classifier.
-- Fixed on branch `fix/catalog-read-filenotfound-transient`.
+- Landed in scimma/crossmatch-service#79.
 - Surfaced while recovering the crossmatch stall whose other cause was the 72h
   stuck-batch threshold (`Alert.queued_at` fix, branch
   `fix/batch-stuck-recovery-queued-at`).

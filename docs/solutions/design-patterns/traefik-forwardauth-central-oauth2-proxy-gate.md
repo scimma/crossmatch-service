@@ -29,17 +29,18 @@ behavior and the cross-namespace reference right is the non-obvious part.
 
 ## Guidance
 
-**The middleware chain (per protected host):** `forwardAuth` -> `errors` -> `chain`.
+The design doc (`scimma_crossmatch_service_design.md`, section 9.3 "Operator Surfaces &
+Access Control") states the shape: the `forwardAuth` -> `errors` -> `chain` order, that
+`/oauth2/auth` answers only 202 or 401, that `errors` is scoped to 401 only so the
+not-on-roster 403 is terminal rather than a redirect loop, and that authorization keys
+on the CILogon `sub` roster with `--email-domain` unset. What it does not record:
 
-1. `forwardAuth` middleware: `address` = oauth2-proxy's in-cluster
-   `/oauth2/auth` URL. This endpoint returns **202** (valid, authorized session) or
-   **401** (no/invalid session) — never 403.
-2. `errors` middleware: scoped to **status 401 only**, `service` = a
-   **cross-namespace** reference to the oauth2-proxy Service, `query` =
-   `/oauth2/sign_in?rd={url}`, with `statusRewrites {401: 302}`. This turns a bare 401
-   into a redirect to the sign-in flow, carrying the original URL as `rd`.
-3. `chain` middleware composing `[errors, forwardauth]`, referenced from the Ingress
-   annotation `traefik.ingress.kubernetes.io/router.middlewares`.
+**The `errors` middleware settings.** `service` = a cross-namespace reference to the
+oauth2-proxy Service, `query` = `/oauth2/sign_in?rd={url}`, and
+`statusRewrites {401: 302}`, which turns the bare 401 into a redirect to sign-in that
+carries the original URL as `rd`. The `chain` composes `[errors, forwardauth]` and is
+referenced from the Ingress annotation `traefik.ingress.kubernetes.io/router.middlewares`.
+Scoping `errors` to 403 as well makes not-allowlisted users loop forever.
 
 **Enable cross-namespace refs.** The `errors.service` reference points at oauth2-proxy
 in a different namespace, so Traefik needs
@@ -48,23 +49,12 @@ requires a Traefik restart to take effect). Prefer this over
 `allowExternalNameServices`, which permits arbitrary-DNS ExternalName services and is
 SSRF-adjacent.
 
-**Authorize on `sub`, not email.** Point oauth2-proxy's identity claim at the OIDC
-subject with `--oidc-email-claim=sub` and gate with `--authenticated-emails-file`
-(a roster of CILogon `sub` values). Never set `--email-domain` — `--email-domain=*`
-ORs to allow-all and silently bypasses the roster. In federations like
-CILogon/Internet2/eduGAIN, email is reassigned; `sub` is stable.
-
 **Constrain redirects.** Set `--whitelist-domain` for every host the gate serves
 (subdomain and apex). oauth2-proxy discards an `rd` outside the whitelist and falls
 back to `/`, closing the open-redirect hole.
 
 ## Why This Matters
 
-- **The 401-vs-403 detail prevents a redirect loop.** `/oauth2/auth` answers 202/401
-  only. A user who authenticates at CILogon but is not on the roster is denied at
-  `/oauth2/callback` with a **403 on the auth host** — and because the `errors`
-  middleware is scoped to 401 only, that 403 is terminal, not another redirect. Scope
-  the errors middleware to 403 as well and not-allowlisted users loop forever.
 - **`{url}` must be the full URL.** The post-login return and whitelist matching depend
   on Traefik substituting `{url}` with scheme+host+path, not a bare path. Verified on
   Traefik v3.6.10; older Traefik versions substituted only the path.

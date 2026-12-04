@@ -30,7 +30,7 @@ tags:
 
 ## Context
 
-The crossmatch service pulls scientific values out of HATS catalogs (Gaia DR3, DES Y6 Gold, DELVE DR3 Gold, SkyMapper DR4) via LSDB and has to land them in two JSON-only sinks: a Django `JSONField` on the `CatalogMatch` record, and a JSON notification published over Hopskotch (Kafka via hop-client).
+The crossmatch service pulls scientific values out of HATS catalogs (Gaia DR3, DES Y6 Gold, DELVE DR3 Gold, SkyMapper DR4; Euclid DR1 MER on DEV) via LSDB and has to land them in two JSON-only sinks: a Django `JSONField` on the `CatalogMatch` record, and a JSON notification published over Hopskotch (Kafka via hop-client).
 
 The friction is a type-system boundary. A crossmatch result is a pandas DataFrame; its cells are *not* Python scalars. Catalog flag and magnitude columns come back as numpy scalars (`np.int16`/`np.int32`/`np.int64`, `np.float32`/`np.float64`, `np.bool_`) and missing values arrive as a zoo of sentinels (`None`, float `nan`, `pd.NaT`, `pd.NA`). None of these are JSON-native:
 
@@ -45,7 +45,7 @@ On top of the dtype problem, the four catalogs disagree on column-name casing (G
 
 Centralize the numpy/pandas → JSON coercion in one small, dependency-light helper (`crossmatch/matching/payload.py`). Build the published/stored payload by mapping each declared column through it. The key ordering decisions:
 
-- Match **abstract numpy types** (`np.integer`, `np.floating`, `np.bool_`), never concrete widths. Catalogs mix int16/int32/int64 and float32/float64; matching only `np.int64` would silently miss int16 flag columns.
+- Match **abstract numpy types** (`np.integer`, `np.floating`, `np.bool_`), never concrete widths. Catalogs mix int16/int32/int64 and float32/float64; matching only `np.int64` would silently miss int16 flag columns (and uint8 flags such as Euclid's `has_spectrum`).
 - **Check bool before int.** Python `bool` is a subclass of `int`, so `isinstance(True, int)` is True — checking int first would turn `True` into `1`. (`np.bool_` is not a subclass of `np.integer`, but keeping bool first also keeps native Python bools correct.)
 - **Recognize all missing-value sentinels with `pd.isna`, guarded by `np.ndim(value) == 0`.** `pd.isna` uniformly catches `None`/`nan`/`NaT`/`pd.NA`, but called on an *array* it returns an array whose truth value raises `ValueError: The truth value of an array with more than one element is ambiguous`. Guard to scalar first.
 - **Emit a stable key set.** Build one key per declared column for every row; a value missing for this row becomes JSON `null`. Downstream consumers then see a consistent schema per catalog.
@@ -56,7 +56,7 @@ Centralize the numpy/pandas → JSON coercion in one small, dependency-light hel
 `lsdb.open_catalog(url)` with no `columns` argument loads only the catalog's **default** columns — your requested science column may simply not be there. Two parts:
 
 - Introspect the *full* schema with `lsdb.open_catalog(url, columns="all").columns`, then load the subset you actually want with an explicit `columns=[...]`.
-- Validate requested columns against the full schema before loading, and raise a clear error naming the offending column. Otherwise a misspelled or wrong-case name surfaces as a cryptic parquet error deep inside `.compute()`, where the crossmatch loop swallows it as a generic per-catalog failure. See `_get_catalog` in `crossmatch/matching/catalog.py`.
+- Validate requested columns against the full schema before loading, and raise a clear error naming the offending column. Otherwise a misspelled or wrong-case name surfaces as a cryptic parquet error deep inside `.compute()` instead of a named one. See `_get_catalog` in `crossmatch/matching/catalog.py`.
 
 ### Supporting practice: normalize case while preserving meaningful suffixes
 
@@ -66,9 +66,9 @@ Because survey column casing is inconsistent, lowercase the payload keys (`WAVG_
 
 `crossmatch(..., suffix_method='overlapping_columns')` renames only the columns that collide between the two catalogs. If a requested catalog column shares a name with an alert column (`uuid`, `lsst_diaObject_diaObjectId`, `ra_deg`, `dec_deg`), it gets silently `_catalog`-suffixed and the payload key mapping breaks. Reject such requests up front with an explicit `_ALERT_COLUMNS` collision check (`crossmatch/matching/catalog.py`).
 
-### Supporting practice: build per-row defensively, append in lockstep
+### Supporting practice: build per-row defensively
 
-In the task loop (`crossmatch/tasks/crossmatch.py`), wrap each row's build in `try/except → continue`, not the whole loop. A whole-loop guard would discard *all* of a catalog's matches on a single bad row, and because the batch unconditionally transitions to `MATCHED` afterward, that loss is permanent. Append the `CatalogMatch` and `Notification` records only after both objects are constructed, so the two lists stay aligned.
+In `_catalog_records` (`crossmatch/tasks/crossmatch.py`), wrap each row's build in `try/except → continue`, not the whole loop. A whole-loop guard would discard *all* of a catalog's matches on a single bad row, and because the batch unconditionally transitions to `MATCHED` afterward, that loss is permanent. Append the row's single `MatchRecord` only after both payloads are built; the `CatalogMatch` and `Notification` rows are bulk-created from those records later. Re-raise `SoftTimeLimitExceeded` before the generic `except`, so a soft time limit reverts the batch instead of being logged as a bad row (see [soft time limit swallowed](../integration-issues/soft-time-limit-swallowed-by-exception-classifier.md)).
 
 ## Why This Matters
 
@@ -140,7 +140,7 @@ Concrete before → after values:
 | key `raj2000` (SkyMapper) | key `raj2000` | already lowercase, J2000 suffix preserved |
 | declared column absent from row | key present, value `None` | stable key set per catalog |
 
-Verification approach: the helper is covered by the pytest suite — `crossmatch/tests/test_payload.py` exercises `build_catalog_payload`/`build_published_payload` for lowercase keying, case-flip, J2000 preservation, NaN/`pd.NA`/native-`nan` → `None`, int16/int32/int64 coercion, bool staying bool, the stable key set, and full `json.dumps` serializability (including `NaN` rendering as `null`); run it in-container against the compose Postgres per `docs/developer.md`. A dependency-light standalone check also exists — `scripts/check_payload.py` loads `payload.py` by file path (no Django import) and asserts the same properties; run it in a throwaway venv with numpy + pandas when you want to verify the coercion without bringing up the app (local venvs have dead python3.12 symlinks, so use a fresh one).
+Verification approach: the helper is covered by the pytest suite — `crossmatch/tests/test_payload.py` exercises `build_catalog_payload`/`build_published_payload` for lowercase keying, case-flip, J2000 preservation, NaN/`pd.NA`/native-`nan` → `None`, int16/int32/int64 coercion, bool staying bool, the stable key set, and full `json.dumps` serializability (including `NaN` rendering as `null`), plus pandas 3 value shapes (default string dtype with NaN as its missing value, `Int64` with `pd.NA`, values read through `itertuples`, pyarrow `ArrowDtype` columns) and Euclid int16/uint8 flags. The helper needed no code change for pandas 3 / lsdb 0.11 (v0.14.0); those tests are what guard it; run it in-container against the compose Postgres per `docs/developer.md`. A dependency-light standalone check also exists — `scripts/check_payload.py` loads `payload.py` by file path (no Django import) and asserts the same properties; run it in a throwaway venv with numpy + pandas when you want to verify the coercion without bringing up the app (local venvs have dead python3.12 symlinks, so use a fresh one).
 
 ## Related
 

@@ -25,16 +25,23 @@ objects live in `argocd-apps/*.yaml` and are applied to the cluster by hand
 nothing watches `argocd-apps/` itself. This is easy to forget because most GitOps
 setups do use an app-of-apps, so "merge to main" feels like it should be enough.
 
+DEV and PROD are separate clusters, each with its own ArgoCD, so every apply targets one
+cluster's kubeconfig. Both were rebuilt this way (DEV 2026-11-28, PROD 2026-12-04), with
+every Application applied by hand. The gitops README's "Traps" section states the same
+rule briefly.
+
 ## Guidance
 
 After merging anything under `argocd-apps/`, run
 `kubectl apply -f argocd-apps/<changed-or-new>.yaml` for each new or modified
-Application. Apps whose source is a repo `path` under `apps/` (the Helm charts) DO pick
-up merged file changes via auto-sync — only the Application objects themselves need the
-manual apply.
+Application. On DEV, apps whose source is a repo `path` under `apps/` (the Helm charts)
+track `HEAD` and DO pick up merged file changes via auto-sync. On PROD the same apps pin
+a `prod-YYYY-MM-DD[-N]` git tag, so a merge reaches PROD only after a new tag, a
+`targetRevision` edit in the `*-prod.yaml` files, and a `kubectl apply` (gitops
+`docs/prod-promotion-runbook.md`).
 
-Watch the doubly-easy-to-miss case: some apps (e.g. traefik, cert-manager,
-sealed-secrets) carry their Helm values **inline** in the Application via
+Watch the doubly-easy-to-miss case: some apps (traefik, traefik-prod, cert-manager)
+carry their Helm values **inline** in the Application via
 `source.helm.valuesObject`. Changing those values is an Application-object change, not
 an `apps/` change, so it needs the manual `kubectl apply` even though it looks like an
 ordinary values edit.
@@ -59,9 +66,10 @@ reflexive next step after the merge, for each Application you added or changed.
 ## Examples
 
 ```bash
-# after merging an argocd-apps/ change to gitops main:
+# after merging an argocd-apps/ change to gitops main (DEV cluster's KUBECONFIG):
 kubectl apply -f argocd-apps/oauth2-proxy-dev.yaml     # new Application -> now ArgoCD tracks it
 kubectl apply -f argocd-apps/traefik.yaml              # changed inline valuesObject -> spec now live
+# PROD equivalent, with the PROD cluster's KUBECONFIG: argocd-apps/traefik-prod.yaml
 kubectl -n argocd get applications                     # confirm presence + Synced/Healthy
 ```
 

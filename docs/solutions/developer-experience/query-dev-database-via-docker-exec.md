@@ -25,7 +25,7 @@ tags:
 The dev database is not reachable from the host the way you might expect. It runs as the `django-db` service in `docker/docker-compose.yaml` (Postgres 18.x; under the default compose project the container is `crossmatch-django-db-1`). That service exposes `5432/tcp` **only on the compose network** — it is **not** published to a host port. So from the host:
 
 - `psql -h 127.0.0.1 -p 5432 …` connects to nothing — there is no host port mapping.
-- `psql` / `pg_isready` may not even be installed on the host, and there is no `kubectl` context for the dev stack.
+- `psql` / `pg_isready` may not even be installed on the host, and the local compose stack has no `kubectl` context (the DEV and PROD k8s clusters are separate databases, reached through their own kubeconfigs).
 
 The reliable path is to run `psql` **inside** the database container (or via `docker compose exec`), where it talks to the local socket. The connection parameters come from the compose env (defaults below), not from any host config.
 
@@ -65,7 +65,7 @@ Useful `psql` flags for scripting:
 - `-tA` — tuples-only, unaligned — clean output for piping into other tools.
 - `-c "…"` — run one statement and exit; `-f file.sql` — run a file (copy the file into the container or pipe via stdin).
 
-Alternative: from inside any Django app container, `python crossmatch/manage.py dbshell` opens the same `psql` using Django's `DATABASES['default']` settings — handy when you want Django's resolved connection rather than retyping flags.
+Alternative: from inside any Django app container (working directory `/opt/crossmatch`), `python manage.py dbshell` opens the same `psql` using Django's `DATABASES['default']` settings — handy when you want Django's resolved connection rather than retyping flags. It needs the `psql` client inside that container; if the image lacks it, use the `django-db` exec path above.
 
 ## Why This Matters
 

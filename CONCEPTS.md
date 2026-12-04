@@ -2,7 +2,7 @@
 
 Shared domain vocabulary for this project — entities, named processes, and status
 concepts with project-specific meaning. Seeded with core domain vocabulary, then
-accretes as ce-compound and ce-compound-refresh process learnings; direct edits are
+accretes as ce-compound captures and refreshes learnings; direct edits are
 fine. Glossary only, not a spec or catch-all.
 
 ## Crossmatch domain
@@ -43,7 +43,8 @@ The LSST real/bogus score for a detection: a 0-to-1 estimate of the probability 
 diaSource is a genuine astrophysical transient rather than an imaging artifact. A
 minimum-reliability filter is applied before delivery, so delivered Alerts carry a score
 above that floor: ANTARES and Lasair enforce it in their own broker-side filters, while
-the Pitt-Google subscription and the Babamul consumer enforce the service's `MIN_DIASOURCE_RELIABILITY`. It is the ranking basis for "most likely transient" queries. The value
+the Pitt-Google subscription and the Babamul consumer enforce the service's own configured
+minimum. It is the ranking basis for "most likely transient" queries. The value
 is per-diaSource and, where the read model persists it, is captured once, from the
 object's first delivery: the delivering broker's score at that time (for Lasair, its
 latest detection's score).
@@ -68,7 +69,7 @@ others may place it in a later night.
 
 ### Broker
 An upstream service that delivers the Vera C. Rubin Observatory alert stream — ANTARES,
-Lasair, Pitt-Google, and Babamul (Babamul only on clusters where `BABAMUL_ENABLED` is set).
+Lasair, Pitt-Google, and Babamul (Babamul only on clusters where it is enabled).
 Each Broker has its own ingestion and normalization path that
 maps its wire format onto the common Alert shape.
 
@@ -86,6 +87,16 @@ matching mode decides how many: *nearest* keeps only the nearest source in the r
 so an Alert can have several Matches from one catalog. It is a
 coincident source at the Alert's position, not a host-galaxy association: offset hosts
 generally fall outside the radius, so the absence of a Match does not mean hostless.
+
+### Skipped catalog
+A catalog that a Batch's crossmatch could not read even after retrying transient read
+failures (dropped connections to the catalog's host). The Batch still completes for the
+other catalogs, and the Payloads it publishes are marked partial.
+
+A Batch reverts its Alerts to *ingested* only when every catalog failed; an error that is
+not a transient read failure still fails the whole Batch. A skipped catalog is distinct
+from a catalog that was searched and held no Match, and from an Alert outside a catalog's
+sky footprint.
 
 ### Payload
 The per-Match JSON record published to the public astronomy community over Hopskotch. It
@@ -110,6 +121,14 @@ configuration it ran under); two snapshots are compared, and every difference mu
 explained before the change is trusted in PROD. Samples come from PROD history; replays
 run on DEV.
 
+### Cluster alignment
+The requirement that the service and the Dask cluster it sends crossmatch work to run the
+same versions of the packages whose objects cross between them. A mismatch can break
+serialization silently, so the service refuses to start its workers against a misaligned
+cluster. A *cluster-aligned upgrade* changes those versions on both sides together and
+rolls the Dask cluster first, so the service never runs ahead of it; a Replay brackets
+the rollout.
+
 ## Auth gate (operator surfaces)
 
 ### Operator surface
@@ -133,3 +152,9 @@ The allowlist of people authorized to pass the Gate, expressed as a list of CILo
 subject identifiers. Authorization keys on the subject (the stable CILogon User
 Identifier) and never on email, which upstream federations can reassign. Authentication
 succeeds for any CILogon user; the Roster is what grants access.
+
+## Flagged ambiguities
+
+- "Transient" means an astrophysical transient source (what an Alert reports) in domain
+  prose. In the crossmatch code a "transient read error" is a retryable catalog-read
+  failure; the two are unrelated.
