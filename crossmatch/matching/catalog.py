@@ -31,7 +31,14 @@ logger = get_logger(__name__)
 # loud after the retries are exhausted, so this only costs a little latency in
 # the rare true-missing case; requested-column and catalog-schema errors are
 # validated up front in _get_catalog and raise ValueError, not FileNotFoundError.
+#
+# ClientResponseError is an HTTP error response from the catalog host mid range
+# read. fsspec wraps it the same way ("'ClientResponseError' object is not
+# subscriptable") and the status code is lost in the wrapping, so it is treated
+# like FileNotFoundError: retried, then the catalog is skipped rather than failing
+# every future batch loud.
 _TRANSIENT_READ_SIGNATURES = (
+    'ClientResponseError',
     'ServerDisconnectedError',
     'ServerTimeoutError',
     'ClientConnectionError',
@@ -79,6 +86,55 @@ def is_transient_read_error(exc: BaseException) -> bool:
     return _transient_read_signature(exc) is not None
 
 
+def _release_erred_futures() -> None:
+    """Release this process's Dask futures whose tasks failed.
+
+    The Dask scheduler keeps a failed task's error for as long as a client holds
+    its future, and the client keeps the futures of a failed compute. Task keys
+    are derived from the graph's content, so rebuilding the same read (a retry,
+    or the reverted batch dispatched again) reuses those keys and gets the stored
+    error back in milliseconds without re-reading anything. Releasing the failed
+    futures makes the next attempt re-run the read. Futures that are still
+    running or finished are left alone. A no-op without a Dask client.
+
+    ``Client.cancel`` only queues a message to the scheduler. A retry that
+    resubmits the same keys before the scheduler processes it would have its new
+    futures cancelled too, so this waits (briefly, bounded) until the scheduler
+    confirms the client no longer holds the released keys.
+    """
+    try:
+        from distributed import Future, default_client
+        client = default_client()
+    except (ImportError, ValueError):
+        return
+    erred = [key for key, state in list(client.futures.items())
+             if state.status == 'error']
+    if not erred:
+        return
+    client.cancel([Future(key, client) for key in erred])
+
+    # Defined inline so it is shipped to the scheduler by value: the scheduler
+    # process cannot import this Django module.
+    def _still_held(dask_scheduler, client_id, keys):
+        client_state = dask_scheduler.clients.get(client_id)
+        if client_state is None:
+            return False
+        for key in keys:
+            task = dask_scheduler.tasks.get(key)
+            if task is not None and client_state in task.who_wants:
+                return True
+        return False
+
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        if not client.run_on_scheduler(_still_held, client_id=client.id,
+                                       keys=erred):
+            return
+        time.sleep(0.05)
+    logger.warning('Failed Dask futures not yet released by the scheduler',
+                   keys=len(erred))
+
+
 def _read_with_retry(read_fn, catalog_name: str):
     """Run ``read_fn`` (a catalog read/compute), retrying only on transient
     remote-read disconnects with linear backoff. Non-transient errors re-raise
@@ -97,6 +153,15 @@ def _read_with_retry(read_fn, catalog_name: str):
             # signature below would match and (wrongly) retry. Match by type first.
             raise
         except Exception as exc:
+            # Best effort: a failure here must not replace the read error, which
+            # decides retry, skip or fail-loud below.
+            try:
+                _release_erred_futures()
+            except SoftTimeLimitExceeded:
+                raise
+            except Exception as release_exc:  # noqa: BLE001 -- logged, read error wins
+                logger.warning('Could not release failed Dask futures',
+                               catalog=catalog_name, error=repr(release_exc))
             signature = _transient_read_signature(exc)
             if attempt < attempts and signature is not None:
                 # Name the underlying transient cause (``signature``) so the log

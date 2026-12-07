@@ -90,8 +90,9 @@ generally fall outside the radius, so the absence of a Match does not mean hostl
 
 ### Skipped catalog
 A catalog that a Batch's crossmatch could not read even after retrying transient read
-failures (dropped connections to the catalog's host). The Batch still completes for the
-other catalogs, and the Payloads it publishes are marked partial.
+failures (dropped connections to the catalog's host, or error responses from it). The
+Batch still completes for the other catalogs, and the Payloads it publishes are marked
+partial.
 
 A Batch reverts its Alerts to *ingested* only when every catalog failed; an error that is
 not a transient read failure still fails the whole Batch. A skipped catalog is distinct

@@ -14,6 +14,11 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- One failed catalog read no longer wedges a crossmatch batch. The Dask scheduler keeps a failed task's error while the worker's client holds its future, and a retry or a re-dispatched batch rebuilds the same task keys, so it got the stored error back in milliseconds without re-reading. On DEV a single SkyMapper read failure on 2026-12-06 failed the same 4678-alert batch about 500 times over 35 hours. A failed read now releases its failed futures before the next attempt, so retries and re-dispatched batches read again.
+- An HTTP error response from a catalog host mid read (aiohttp's `ClientResponseError`, which fsspec wraps as `TypeError: 'ClientResponseError' object is not subscriptable`) is treated as a transient read failure: it is retried, and if it persists the catalog is skipped for the batch (`partial` payload) instead of failing the batch.
+
 ## [0.19.1] - 2026-11-16
 
 ### Fixed

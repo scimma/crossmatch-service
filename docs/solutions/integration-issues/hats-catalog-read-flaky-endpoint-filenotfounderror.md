@@ -1,6 +1,7 @@
 ---
 title: "A flaky data.lsdb.io read surfaces as FileNotFoundError for a file that exists, and stalls the whole pipeline"
 date: 2026-07-10
+last_updated: 2026-12-07
 category: docs/solutions/integration-issues/
 module: crossmatch/matching
 problem_type: integration_issue
@@ -72,6 +73,12 @@ _TRANSIENT_READ_SIGNATURES = (
 
 The retry then re-runs the whole per-catalog read on a fresh connection, which
 succeeds once `data.lsdb.io` responds in time.
+
+That holds only when the retry actually re-reads. When the read runs through a
+distributed Dask client (as in every Celery worker), the client keeps the futures of
+a failed compute, and a retry rebuilds the same task keys, so before
+`_release_erred_futures` the scheduler handed every retry the stored error without
+re-reading. See [A failed catalog read wedges a batch](dask-erred-futures-replay-failed-catalog-read.md).
 
 ## Why This Works
 The read is failing for a transient transport reason (a dropped/slow HTTP
