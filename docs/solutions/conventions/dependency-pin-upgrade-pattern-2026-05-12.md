@@ -104,6 +104,10 @@ lsdb 0.11.0 requires hats 0.11 and nested-pandas 0.7, and both require `pandas>=
 
 The regenerated lock header changed from `pip-compile --output-file=...` to `pip-compile --no-index --output-file=...`. The regeneration ran under pip-tools 7.6.1, and the previous lock dated from pip-tools 7.6.0; nothing else about the compile changed. Regenerated with the CI install line, the lock recompiled byte-for-byte, and `lock-drift` passed on the PR.
 
+### LSDB 0.11.0 → 0.12.0 upgrade (branch `chore/lsdb-0-11-2-upgrade`, 2026-12-07)
+
+lsdb 0.12.0 requires hats 0.12 and nested-pandas 0.7.3 or later, and nested-pandas 0.7.4 requires `pyarrow>=26` and `fsspec>=2026.2.0`, while the lock held pyarrow 24.0.0 as a transitive pin. A plain recompile (no `--upgrade`) discarded the conflicting locked pyarrow and resolved it to 26.0.1 without any `--upgrade-package`. fsspec stayed at 2026.4.0, which s3fs 2026.4.0 holds and which already met the new floor. The lock diff was exactly four packages: hats, lsdb, nested-pandas and pyarrow. pyarrow is not in the version-skew guard, so app/cluster alignment rests on the shared image tag, and the replay is the check on published values. The upgrade first targeted 0.11.2 and was retargeted to 0.12.0 on the same branch before it shipped.
+
 ## Related
 
 - Gitops repo, `docs/solutions/runtime-errors/lsdb-hats-original-schema-version-skew.md` — the failure this guards against, seen for real: an lsdb 0.9.0 / hats 0.9.2 skew between the app and the Dask cluster raised an `original_schema` TypeError and silently mismarked alerts MATCHED.
