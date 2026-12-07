@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Changed
+
+- Upgrade LSDB from 0.11.0 to 0.12.0, which moves hats to 0.12.0 and nested-pandas to 0.7.4; pyarrow moves transitively from 24.0.0 to 26.0.1 because nested-pandas requires `pyarrow>=26`. numpy, pandas and dask are unchanged. The crossmatch code path is unchanged. hats 0.12 no longer reads a catalog's legacy `properties` file; every catalog this service reads publishes `hats.properties`. The app and the Dask cluster must run the same image; validate with the replay before promoting to PROD (see `docs/runbooks/crossmatch-replay.md`).
+
 ### Fixed
 
 - One failed catalog read no longer wedges a crossmatch batch. The Dask scheduler keeps a failed task's error while the worker's client holds its future, and a retry or a re-dispatched batch rebuilds the same task keys, so it got the stored error back in milliseconds without re-reading. On DEV a single SkyMapper read failure on 2026-12-06 failed the same 4678-alert batch about 500 times over 35 hours. A failed read now releases its failed futures before the next attempt, so retries and re-dispatched batches read again.
