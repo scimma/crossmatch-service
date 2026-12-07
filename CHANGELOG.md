@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-07
+
 ### Changed
 
 - Upgrade LSDB from 0.11.0 to 0.12.0, which moves hats to 0.12.0 and nested-pandas to 0.7.4; pyarrow moves transitively from 24.0.0 to 26.0.1 because nested-pandas requires `pyarrow>=26`. numpy, pandas and dask are unchanged. The crossmatch code path is unchanged. hats 0.12 no longer reads a catalog's legacy `properties` file; every catalog this service reads publishes `hats.properties`. The app and the Dask cluster must run the same image; validate with the replay before promoting to PROD (see `docs/runbooks/crossmatch-replay.md`).
@@ -320,7 +322,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/scimma/crossmatch-service/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/scimma/crossmatch-service/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/scimma/crossmatch-service/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/scimma/crossmatch-service/compare/v0.17.0...v0.18.0
