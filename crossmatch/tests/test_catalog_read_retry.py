@@ -54,6 +54,14 @@ def test_filenotfound_from_flaky_endpoint_is_transient():
     assert _transient_read_signature(exc) == "FileNotFoundError"
 
 
+def test_http_error_response_from_catalog_host_is_transient():
+    # An HTTP error response (aiohttp's ClientResponseError) mid range read is
+    # wrapped by fsspec's parquet cache the same way a disconnect is. On DEV it
+    # failed every batch loud instead of being retried, then skipped.
+    exc = TypeError("'ClientResponseError' object is not subscriptable")
+    assert _transient_read_signature(exc) == "ClientResponseError"
+
+
 def test_deterministic_errors_are_not_transient():
     # Deterministic errors match no signature, so they still fail loud.
     assert _transient_read_signature(ValueError("requested columns not found")) is None
@@ -149,3 +157,64 @@ def test_soft_time_limit_is_not_retried():
             _read_with_retry(read_fn, "des_y6_gold")
 
     assert calls["n"] == 1  # propagated immediately despite the chained transient
+
+
+@override_settings(CROSSMATCH_READ_RETRIES=3, CROSSMATCH_READ_RETRY_BACKOFF_SECONDS=0)
+def test_failed_futures_release_error_does_not_replace_the_read_error():
+    # The read error decides retry, skip or fail-loud; a failure while releasing
+    # Dask futures must not stand in for it.
+    def read_fn():
+        raise ValueError("requested columns not found in catalog schema")
+
+    with mock.patch("matching.catalog._release_erred_futures",
+                    side_effect=RuntimeError("scheduler unreachable")), \
+            mock.patch("matching.catalog.time.sleep"):
+        with pytest.raises(ValueError, match="requested columns"):
+            _read_with_retry(read_fn, "gaia_dr3")
+
+
+def _fail_once_per_flag_file(df, flag_path):
+    """Partition function that fails like a dropped range read while the flag
+    file exists, removing it as it fails. The fault lives on disk because lsdb
+    ships the function to the worker by value, so in-memory state would not
+    survive between attempts."""
+    import os
+    if len(df) and os.path.exists(flag_path):
+        os.remove(flag_path)
+        raise TypeError("'ServerDisconnectedError' object is not subscriptable")
+    return df
+
+
+@override_settings(CROSSMATCH_READ_RETRIES=3, CROSSMATCH_READ_RETRY_BACKOFF_SECONDS=0)
+def test_retry_recomputes_after_a_failed_dask_compute(tmp_path):
+    # The Dask scheduler keeps a failed task's error for as long as the client
+    # holds its future, so a retry that rebuilds the same graph (same keys) gets
+    # the stored error back in milliseconds without re-reading. On DEV this turned
+    # one bad read into an endless instant-failure loop for the batch. A retry must
+    # actually re-run the read once the transient fault has cleared.
+    import lsdb
+    import numpy as np
+    import pandas as pd
+    from distributed import Client, LocalCluster
+
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({"ra": rng.uniform(0, 360, 500), "dec": rng.uniform(-60, 60, 500)})
+    catalog = lsdb.from_dataframe(df, ra_column="ra", dec_column="dec")
+    flag = tmp_path / "fail_next_read"
+    flag.touch()
+    attempts = {"n": 0}
+
+    def read_fn():
+        attempts["n"] += 1
+        return catalog.map_partitions(
+            _fail_once_per_flag_file, str(flag), meta=catalog.head(0)
+        ).compute()
+
+    with LocalCluster(n_workers=1, threads_per_worker=1, processes=False,
+                      dashboard_address=None) as cluster, Client(cluster), \
+            mock.patch("matching.catalog.time.sleep"):
+        result = _read_with_retry(read_fn, "skymapper_dr4")
+
+    assert not flag.exists()  # the injected fault fired exactly once
+    assert len(result) == len(df)
+    assert attempts["n"] == 2
