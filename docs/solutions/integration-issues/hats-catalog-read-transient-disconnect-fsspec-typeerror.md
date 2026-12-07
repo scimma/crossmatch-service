@@ -1,6 +1,7 @@
 ---
 title: "Transient data.lsdb.io disconnects surface as a cryptic fsspec TypeError, not a network error"
 date: 2026-07-10
+last_updated: 2026-12-07
 category: docs/solutions/integration-issues/
 module: crossmatch/matching
 problem_type: integration_issue
@@ -93,6 +94,12 @@ always succeeds. Retrying only the affected catalog avoids re-running the whole
 multi-catalog batch and its DB work. Matching on the class-name string is what
 makes the retry robust to fsspec re-wrapping the aiohttp error as a `TypeError`
 whose type is useless but whose message still contains `ServerDisconnectedError`.
+
+That holds only when the retry actually re-reads. When the read runs through a
+distributed Dask client (as in every Celery worker), the client keeps the futures of
+a failed compute, and a retry rebuilds the same task keys, so before
+`_release_erred_futures` the scheduler handed every retry the stored error without
+re-reading. See [A failed catalog read wedges a batch](dask-erred-futures-replay-failed-catalog-read.md).
 
 ## Prevention
 - Regression coverage: `crossmatch/tests/test_catalog_read_retry.py` — transient
