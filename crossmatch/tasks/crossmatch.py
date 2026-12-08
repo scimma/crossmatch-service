@@ -20,7 +20,9 @@ from core.provenance import catalog_releases, crossmatch_radius_arcsec, reliabil
 from matching.catalog import (
     CatalogCoverageUnavailable, catalog_moc, crossmatch_alerts, is_transient_read_error,
 )
-from matching.failover import CatalogCopyMismatch, CatalogUrlsUnavailable, read_with_failover
+from matching.failover import (
+    CatalogCopyMismatch, CatalogUrlsUnavailable, is_no_overlap, read_with_failover,
+)
 from matching.url_state import DatabaseUrlState, InMemoryUrlState
 from matching.payload import build_catalog_payload, build_published_payload
 from matching.tns_match import find_tns_match, tns_payload
@@ -651,7 +653,6 @@ def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None,
     for catalog_config in settings.CROSSMATCH_CATALOGS:
         catalog_name = catalog_config['name']
         records = []
-        # The footprint map is taken from the copy that served the read.
         served_config = catalog_config
         try:
             result_df, served_config = read_with_failover(
@@ -671,14 +672,10 @@ def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None,
             # misses this catalog's footprint (e.g. DES's southern-only sky).
             # Counts as a success -- the catalog was read, it just has nothing
             # here -- so it must not trip the >=1-success guard below.
-            if (isinstance(exc, RuntimeError)
-                    and "Catalogs do not overlap" in str(exc)):
+            if is_no_overlap(exc):
                 logger.info('No spatial overlap with catalog',
                             catalog=catalog_name, total=len(clean_df))
                 outcome = CATALOG_NO_OVERLAP
-            # No copy of the catalog could be read, or a fallback copy does not
-            # match the configured catalog: skip it for this batch (the failover
-            # loop has logged and recorded which copy failed and why).
             elif isinstance(exc, (CatalogUrlsUnavailable, CatalogCopyMismatch)):
                 logger.warning('Catalog skipped: no usable copy served the read',
                                catalog=catalog_name, error=str(exc))

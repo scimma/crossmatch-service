@@ -37,6 +37,11 @@ def catalog_urls(catalog_config: dict) -> list[str]:
     return list(catalog_config.get('hats_urls') or [catalog_config['hats_url']])
 
 
+def _is_failing(row) -> bool:
+    """Whether a URL is in a failure period, long-failed or not."""
+    return bool(row.failing_since or row.long_failed)
+
+
 class InMemoryUrlState:
     """URL order without shared state: the configured order, nothing recorded."""
 
@@ -101,7 +106,7 @@ class DatabaseUrlState:
         """
         rows = self._reconcile(catalog_config)
         current = next(row for row in rows if row.is_current)
-        order = [] if current.failing_since or current.long_failed else [current.url]
+        order = [] if _is_failing(current) else [current.url]
         order += [row.url for row in rows if row is not current and not row.long_failed]
         if current.failing_since and not current.long_failed:
             order.append(current.url)
@@ -116,7 +121,9 @@ class DatabaseUrlState:
         Returns:
             The URL marked current.
         """
-        return next(row.url for row in self._reconcile(catalog_config) if row.is_current)
+        return next(
+            row.url for row in self._reconcile(catalog_config) if row.is_current
+        )
 
     def failing_urls(self, catalog_config: dict) -> list[str]:
         """The catalog's URLs that are in a failure period, long-failed or not.
@@ -127,11 +134,7 @@ class DatabaseUrlState:
         Returns:
             The URLs to probe, in list order.
         """
-        return [
-            row.url
-            for row in self._reconcile(catalog_config)
-            if row.failing_since or row.long_failed
-        ]
+        return [row.url for row in self._reconcile(catalog_config) if _is_failing(row)]
 
     def record_read_success(self, catalog_config: dict, url: str) -> None:
         """A batch read from ``url`` worked: end its outage and make it current.
@@ -162,7 +165,7 @@ class DatabaseUrlState:
             if row is None or row.is_current:
                 return
             current = next((r for r in rows if r.is_current), None)
-            if current is None or current.failing_since or current.long_failed:
+            if current is None or _is_failing(current):
                 self._switch(catalog_config, rows, row)
 
     def record_failure(self, catalog_config: dict, url: str, reason: str) -> None:
@@ -228,9 +231,7 @@ class DatabaseUrlState:
         for url in urls:
             CatalogUrlHealth.objects.get_or_create(catalog=name, url=url)
         with transaction.atomic():
-            rows = list(
-                CatalogUrlHealth.objects.select_for_update().filter(catalog=name)
-            )
+            rows = self._locked(catalog_config)
             stale = [row.pk for row in rows if row.url not in urls]
             if stale:
                 CatalogUrlHealth.objects.filter(pk__in=stale).delete()
@@ -258,7 +259,7 @@ class DatabaseUrlState:
         row = self._row(rows, url)
         if row is None:
             return None
-        if row.failing_since or row.long_failed:
+        if _is_failing(row):
             if row.long_failed:
                 logger.info(
                     'Catalog URL recovered from long-failed',

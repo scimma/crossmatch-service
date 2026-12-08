@@ -50,7 +50,6 @@ _TRANSIENT_READ_SIGNATURES = (
     # through fsspec as FSTimeoutError (and as ServerTimeoutError or
     # ConnectionTimeoutError from aiohttp itself), all matched by this name.
     'TimeoutError',
-    # The host refused or dropped the connection before any response.
     'ClientConnectorError',
 )
 
@@ -184,8 +183,7 @@ def _read_with_retry(read_fn, catalog_name: str):
                 continue
             raise
 
-# Module-level cache: {(catalog_name, hats_url): lsdb_catalog}. Keyed by URL too,
-# because a catalog may be read from several copies (matching/failover.py).
+# Module-level cache: {(catalog_name, hats_url): lsdb_catalog}.
 _catalog_cache = {}
 
 # Coverage maps built from a catalog's skymap: {(catalog_name, hats_url):

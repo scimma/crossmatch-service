@@ -35,7 +35,15 @@ class CatalogUrlsUnavailable(RuntimeError):
     """No copy of a catalog could be read: each failed or is long-failed."""
 
 
-def _is_no_overlap(exc: BaseException) -> bool:
+def is_no_overlap(exc: BaseException) -> bool:
+    """True if ``exc`` is lsdb's "Catalogs do not overlap": the catalog was read.
+
+    Args:
+        exc: The exception a catalog read raised.
+
+    Returns:
+        Whether the batch's footprint simply misses the catalog's.
+    """
     return isinstance(exc, RuntimeError) and 'Catalogs do not overlap' in str(exc)
 
 
@@ -67,7 +75,6 @@ def read_with_failover(catalog_config: dict, url_state, read: Callable[[dict], o
             'Every catalog URL is long-failed; skipping the catalog', catalog=name
         )
         raise CatalogUrlsUnavailable(f'{name}: every configured URL is long-failed')
-    current = url_state.current_url(catalog_config)
 
     last_error = None
     for url in order:
@@ -91,7 +98,7 @@ def read_with_failover(catalog_config: dict, url_state, read: Callable[[dict], o
                 )
             raise
         except Exception as exc:
-            if _is_no_overlap(exc):
+            if is_no_overlap(exc):
                 url_state.record_read_success(catalog_config, url)
                 raise
             if is_transient_read_error(exc):
@@ -104,7 +111,7 @@ def read_with_failover(catalog_config: dict, url_state, read: Callable[[dict], o
                 )
                 last_error = exc
                 continue
-            if url == current:
+            if url == url_state.current_url(catalog_config):
                 raise
             url_state.record_copy_mismatch(catalog_config, url)
             logger.error(
