@@ -118,6 +118,30 @@ Rolling a new catalog out (the Euclid catalogs are the worked example):
 6. The App dashboard's "matches / alert" panel counts matches, not objects, so it
    rises once a catalog keeps several sources per alert.
 
+## Serving a catalog from several copies
+
+A catalog's `*_HATS_URL` may list several identical copies, separated by commas,
+in preference order (for example the SLAC and UW copies of a catalog on
+data.lsdb.io). Batches read the current copy first. When its reads fail (retries
+exhausted, or cut off by the batch soft time limit), the same batch tries the
+other copies in list order, and the first one that answers becomes current. The
+service stays on it: a recovered copy does not take over again.
+
+Copy health lives in the `catalog_url_health` table, one row per configured
+(catalog, url), so every worker agrees on the current copy and an outage is
+timed across restarts. The `Probe Catalog URLs` beat task re-checks every failing
+copy each `CROSSMATCH_CATALOG_PROBE_INTERVAL_SECONDS` (default 3600). A copy
+failing for longer than `CROSSMATCH_CATALOG_LONG_FAILED_SECONDS` (default 86400)
+is long-failed: batches stop trying it until a probe finds it answering. A
+fallback copy whose schema does not match the configured columns is a copy
+mismatch: that catalog is skipped for the batch rather than failing it.
+
+The worker logs `Catalog switched to another URL`, `Catalog URL long-failed;
+batches stop trying it` and `Catalog copy does not match the configured catalog`
+for the three events, and `Catalog read served` with the URL for every read. The
+email alerts for them read the table through the postgres exporter (gitops
+`apps/monitoring`). The copies are trusted to be identical; nothing checks it.
+
 ## Continuous integration
 
 The `Tests` GitHub Actions workflow (`.github/workflows/test.yml`) runs the

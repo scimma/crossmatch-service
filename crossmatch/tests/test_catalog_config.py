@@ -104,3 +104,65 @@ def test_unparseable_euclid_switch_is_refused():
     assert result.returncode != 0
     assert "ImproperlyConfigured" in result.stderr
     assert "EUCLID_DR1_MER_DEEP_ENABLED" in result.stderr
+
+
+# --- Catalog URL lists -------------------------------------------------------------
+
+
+def _urls_in_subprocess(env: dict) -> subprocess.CompletedProcess:
+    code = (
+        "import json, project.settings as s; "
+        "print(json.dumps({c['name']: [c['hats_url'], c['hats_urls']] "
+        "for c in s.CROSSMATCH_CATALOGS}))"
+    )
+    return subprocess.run(
+        [sys.executable, "-c", code], cwd=APP_ROOT,
+        env={**os.environ, **env}, capture_output=True, text=True,
+    )
+
+
+def test_every_catalog_has_a_url_list_headed_by_its_url():
+    for cat in settings.CROSSMATCH_CATALOGS:
+        assert cat["hats_urls"], cat["name"]
+        assert cat["hats_urls"][0] == cat["hats_url"], cat["name"]
+
+
+def test_unset_url_env_gives_the_single_default_url():
+    result = _urls_in_subprocess({})
+    assert result.returncode == 0, result.stderr
+    first, urls = json.loads(result.stdout)["gaia_dr3"]
+    assert urls == [first]
+    assert first.startswith("s3://stpubdata")
+
+
+def test_comma_separated_urls_become_an_ordered_list():
+    result = _urls_in_subprocess({"GAIA_HATS_URL": "https://a.example/g, https://b.example/g"})
+    assert result.returncode == 0, result.stderr
+    first, urls = json.loads(result.stdout)["gaia_dr3"]
+    assert urls == ["https://a.example/g", "https://b.example/g"]
+    assert first == "https://a.example/g"
+
+
+def test_blank_entries_are_dropped():
+    result = _urls_in_subprocess({"DES_HATS_URL": "s3://x/des,, ,"})
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["des_y6_gold"][1] == ["s3://x/des"]
+
+
+def test_an_all_blank_url_list_is_refused():
+    result = _urls_in_subprocess({"DES_HATS_URL": " , "})
+    assert result.returncode != 0
+    assert "ImproperlyConfigured" in result.stderr
+    assert "des_y6_gold" in result.stderr
+
+
+def test_a_duplicate_url_is_refused():
+    result = _urls_in_subprocess({"SKYMAPPER_HATS_URL": "https://a/s,https://a/s"})
+    assert result.returncode != 0
+    assert "ImproperlyConfigured" in result.stderr
+    assert "skymapper_dr4" in result.stderr
+
+
+def test_probe_interval_and_long_failed_threshold_defaults():
+    assert settings.CROSSMATCH_CATALOG_PROBE_INTERVAL_SECONDS == 3600
+    assert settings.CROSSMATCH_CATALOG_LONG_FAILED_SECONDS == 86400

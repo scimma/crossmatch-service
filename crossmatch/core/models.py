@@ -447,3 +447,45 @@ class ObjectCrossmatchRecord(models.Model):
                 name='unique_object_crossmatch_record',
             )
         ]
+
+
+class CatalogUrlHealth(models.Model):
+    """Health of one URL (copy) of a crossmatch catalog.
+
+    A catalog may be served from several identical copies. One row per
+    configured (catalog, url) records which copy is current and how long a
+    failing copy has been failing, so every Celery worker sees the same state
+    and an outage is measured in wall-clock time across worker restarts. Rows
+    are created lazily from ``CROSSMATCH_CATALOGS`` (see ``matching.url_state``)
+    and read by the postgres exporter for the failover alerts.
+    """
+    id = models.BigAutoField(primary_key=True)
+    # TEXT NOT NULL    the CROSSMATCH_CATALOGS entry name
+    catalog = models.TextField(null=False)
+    # TEXT NOT NULL    one configured HATS URL of the catalog
+    url = models.TextField(null=False)
+    # BOOLEAN NOT NULL    the copy batches read first
+    is_current = models.BooleanField(null=False, default=False)
+    # TIMESTAMPTZ NULL    when the current failure period began; NULL when healthy
+    failing_since = models.DateTimeField(null=True)
+    # TEXT NULL    why the copy last failed (e.g. 'retries_exhausted', 'time_limit')
+    last_failure_reason = models.TextField(null=True)
+    # BOOLEAN NOT NULL    failing longer than the long-failed threshold
+    long_failed = models.BooleanField(null=False, default=False)
+    # TIMESTAMPTZ NULL    when a switch made this copy current; NULL if never switched to
+    became_current_at = models.DateTimeField(null=True)
+    # TIMESTAMPTZ NULL    when this copy last failed as a mismatched copy
+    last_mismatch_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(null=False, auto_now=True)
+
+    class Meta:
+        db_table = 'catalog_url_health'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['catalog', 'url'], name='unique_catalog_url_health',
+            ),
+            models.UniqueConstraint(
+                fields=['catalog'], condition=models.Q(is_current=True),
+                name='one_current_catalog_url',
+            ),
+        ]

@@ -13,7 +13,8 @@ Run from the repo root::
     python scripts/dump_catalog_columns.py
 
 Each catalog URL can be overridden via the same env vars used in
-``crossmatch/project/settings.py`` (``GAIA_HATS_URL`` etc.). For
+``crossmatch/project/settings.py`` (``GAIA_HATS_URL`` etc.); when one lists
+several comma-separated copies, the first is read. For
 networks that cannot reach AWS S3, the data.lsdb.io mirror at
 ``https://data.lsdb.io/hats/gaia_dr3/gaia`` is schema-identical to
 the production stpubdata S3 source.
@@ -54,6 +55,9 @@ CATALOGS: dict[str, str] = {
         "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey",
     ),
 }
+# A URL env var may list several comma-separated copies of a catalog (see
+# settings.py); the copies are identical, so read the first.
+CATALOGS = {name: url.split(",")[0].strip() for name, url in CATALOGS.items()}
 
 
 # Notes printed under a catalog's header: column semantics the schema's types

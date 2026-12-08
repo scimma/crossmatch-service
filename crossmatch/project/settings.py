@@ -378,6 +378,39 @@ def _validate_catalog_releases(catalogs):
 _validate_catalog_releases(CROSSMATCH_CATALOGS)
 
 
+def _normalize_hats_urls(catalogs):
+    """Expand each catalog's ``hats_url`` into an ordered list of copies.
+
+    A ``*_HATS_URL`` value may list several URLs of identical copies of the
+    catalog, separated by commas and tried in that order when one fails. A
+    single URL is a one-element list. The entry gains ``hats_urls`` and keeps
+    ``hats_url`` as the first URL, so code that reads one URL is unchanged.
+
+    Args:
+        catalogs: The ``CROSSMATCH_CATALOGS`` list, updated in place.
+
+    Raises:
+        ImproperlyConfigured: If an entry lists no URL or the same URL twice.
+    """
+    for cat in catalogs:
+        urls = [url.strip() for url in cat['hats_url'].split(',') if url.strip()]
+        if not urls:
+            raise ImproperlyConfigured(
+                f"CROSSMATCH_CATALOGS entry {cat['name']!r} needs at least one "
+                f"HATS URL (got {cat['hats_url']!r})"
+            )
+        if len(set(urls)) != len(urls):
+            raise ImproperlyConfigured(
+                f"CROSSMATCH_CATALOGS entry {cat['name']!r} lists a HATS URL more "
+                f"than once (got {cat['hats_url']!r})"
+            )
+        cat['hats_urls'] = urls
+        cat['hats_url'] = urls[0]
+
+
+_normalize_hats_urls(CROSSMATCH_CATALOGS)
+
+
 def _validate_footprint_moc_orders(catalogs):
     """Require any configured ``footprint_moc_order`` to be a HEALPix order.
 
@@ -622,6 +655,22 @@ if not (
 CROSSMATCH_READ_RETRIES = int(os.getenv('CROSSMATCH_READ_RETRIES', '3'))
 CROSSMATCH_READ_RETRY_BACKOFF_SECONDS = float(
     os.getenv('CROSSMATCH_READ_RETRY_BACKOFF_SECONDS', '1.0')
+)
+
+# Catalog URL failover. Every catalog URL that is failing is re-checked by a
+# periodic probe at this interval; one that has been failing for longer than the
+# long-failed threshold is no longer tried by batches until a probe finds it
+# answering again.
+CROSSMATCH_CATALOG_PROBE_INTERVAL_SECONDS = int(
+    os.getenv('CROSSMATCH_CATALOG_PROBE_INTERVAL_SECONDS', '3600')
+)
+CROSSMATCH_CATALOG_LONG_FAILED_SECONDS = int(
+    os.getenv('CROSSMATCH_CATALOG_LONG_FAILED_SECONDS', '86400')
+)
+# Soft time limit of one URL's probe, so a host that hangs cannot hold up the
+# probes of other URLs.
+CROSSMATCH_CATALOG_PROBE_SOFT_TIME_LIMIT_SECONDS = int(
+    os.getenv('CROSSMATCH_CATALOG_PROBE_SOFT_TIME_LIMIT_SECONDS', '300')
 )
 
 # Crossmatch replay (docs/runbooks/crossmatch-replay.md): replay_run refuses

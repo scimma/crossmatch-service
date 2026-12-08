@@ -46,6 +46,11 @@ _TRANSIENT_READ_SIGNATURES = (
     'ClientPayloadError',
     'ConnectionResetError',
     'FileNotFoundError',
+    # A host that stops answering mid read: aiohttp's request timeout surfaces
+    # through fsspec as FSTimeoutError (and as ServerTimeoutError or
+    # ConnectionTimeoutError from aiohttp itself), all matched by this name.
+    'TimeoutError',
+    'ClientConnectorError',
 )
 
 
@@ -178,11 +183,11 @@ def _read_with_retry(read_fn, catalog_name: str):
                 continue
             raise
 
-# Module-level cache: {catalog_name: lsdb_catalog}
+# Module-level cache: {(catalog_name, hats_url): lsdb_catalog}.
 _catalog_cache = {}
 
-# Coverage maps built from a catalog's skymap: {catalog_name: (hc_structure,
-# moc)}. Tied to the cached catalog's structure, so it is read once per opened
+# Coverage maps built from a catalog's skymap: {(catalog_name, hats_url):
+# (hc_structure, moc)}. Tied to the cached catalog's structure, so it is read once per opened
 # catalog rather than once per batch.
 _skymap_moc_cache = {}
 
@@ -246,8 +251,9 @@ def _get_catalog(catalog_config):
     would otherwise swallow as a generic per-catalog failure.
     """
     name = catalog_config['name']
-    if name not in _catalog_cache:
-        url = catalog_config['hats_url']
+    url = catalog_config['hats_url']
+    key = (name, url)
+    if key not in _catalog_cache:
         requested = _load_columns(catalog_config)
 
         collisions = [c for c in requested if c in _ALERT_COLUMNS]
@@ -271,8 +277,8 @@ def _get_catalog(catalog_config):
 
         logger.info('Loading HATS catalog',
                     catalog=name, url=url, columns=len(requested))
-        _catalog_cache[name] = _open_catalog(catalog_config, requested)
-    return _catalog_cache[name]
+        _catalog_cache[key] = _open_catalog(catalog_config, requested)
+    return _catalog_cache[key]
 
 
 def get_catalog(catalog_config):
@@ -314,14 +320,15 @@ def catalog_moc(catalog_config):
             nor a readable, non-empty skymap.
     """
     name = catalog_config['name']
+    key = (name, catalog_config['hats_url'])
     structure = _get_catalog(catalog_config).hc_structure
     moc = structure.moc
     if moc is None:
-        cached_structure, moc = _skymap_moc_cache.get(name, (None, None))
+        cached_structure, moc = _skymap_moc_cache.get(key, (None, None))
         if cached_structure is not structure:
             moc = _skymap_moc(structure, name)
             if moc is not None:
-                _skymap_moc_cache[name] = (structure, moc)
+                _skymap_moc_cache[key] = (structure, moc)
     if moc is None:
         raise CatalogCoverageUnavailable(
             f"{catalog_config['name']}: HATS catalog has no coverage map (moc) "
