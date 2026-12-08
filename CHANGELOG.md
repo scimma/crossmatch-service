@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Added
+
+- A catalog can be served from several identical copies. Each `*_HATS_URL` env var now takes a comma-separated list of URLs in preference order; a single URL works as before, so no config change is needed. When a batch's reads from the catalog's current copy fail (retries exhausted, or cut off by the batch time limit), the same batch tries the next copy, and the service stays on whichever copy works rather than moving back when the first recovers. A copy failing for longer than `CROSSMATCH_CATALOG_LONG_FAILED_SECONDS` (default 24 h) is no longer tried by batches until an hourly probe (`CROSSMATCH_CATALOG_PROBE_INTERVAL_SECONDS`) finds it answering. A fallback copy whose schema does not match skips only that catalog for the batch. Copy health is kept in a new `catalog_url_health` table (migration `0014`) shared by every worker, and switches, long-failed copies and mismatched copies are logged. Deploy note: the email alerts for these read that table through the postgres exporter and ship in a separate gitops change, which must merge only after this release is deployed to the cluster it targets.
+
 ## [0.20.0] - 2026-12-07
 
 ### Changed

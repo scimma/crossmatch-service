@@ -79,6 +79,14 @@ format and queried via LSDB on the Dask cluster — Gaia DR3, DES Y6 Gold, DELVE
 SkyMapper DR4, Euclid DR1 MER Deep, and Euclid DR1 MER Wide. Column naming is inconsistent across catalogs: some lowercase, some
 uppercase, and SkyMapper coordinates carry a J2000 suffix.
 
+### Catalog copy
+One URL at which a **HATS catalog** is served; a catalog may have several copies at
+different hosts, treated as identical and listed in preference order. The *current* copy is
+the one that last served reads; the service moves off it only when it fails. A copy
+unreachable longer than a configured threshold is *long-failed*: batches stop trying it
+until a periodic probe finds it answering. A catalog becomes a **Skipped catalog** for a
+Batch only when no usable copy can be read.
+
 ### Match
 A catalog source found within the crossmatch radius of an Alert, together with its
 angular separation. The Match is the unit of result the service produces. Each catalog's
