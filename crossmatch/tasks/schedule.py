@@ -191,9 +191,49 @@ def refresh_tns_snapshot() -> None:
     refresh_snapshot()
 
 
+class ProbeCatalogUrls:
+    task_name = 'Probe Catalog URLs'
+    task_handle = 'probe_catalog_urls'
+    task_frequency_seconds = settings.CROSSMATCH_CATALOG_PROBE_INTERVAL_SECONDS
+    task_initially_enabled = True
+
+
+@shared_task
+def probe_catalog_urls() -> None:
+    """Dispatch one probe per catalog URL that is in a failure period.
+
+    Runs every CROSSMATCH_CATALOG_PROBE_INTERVAL_SECONDS. Each URL gets its own
+    task with its own time limit, so one host that hangs cannot hold up the
+    others. Fail-soft: never raises into Beat.
+    """
+    from matching.url_probe import failing_urls_to_probe
+
+    try:
+        pairs = failing_urls_to_probe()
+    except Exception:
+        logger.exception('Could not list catalog URLs to probe')
+        return
+    for catalog_name, url in pairs:
+        probe_catalog_url.delay(catalog_name, url)
+
+
+@shared_task(soft_time_limit=settings.CROSSMATCH_CATALOG_PROBE_SOFT_TIME_LIMIT_SECONDS)
+def probe_catalog_url(catalog_name: str, url: str) -> None:
+    """Probe one failing catalog URL and record whether it answered.
+
+    Args:
+        catalog_name: The ``CROSSMATCH_CATALOGS`` entry name.
+        url: The URL to probe.
+    """
+    from matching.url_probe import probe_and_record
+
+    probe_and_record(catalog_name, url)
+
+
 periodic_tasks = [
     DispatchCrossmatchBatch(),
     DispatchNotifications(),
     RetentionSweep(),
     RefreshTnsSnapshot(),
+    ProbeCatalogUrls(),
 ]
