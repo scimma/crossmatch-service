@@ -78,7 +78,7 @@ def test_a_failing_fallback_keeps_its_list_position():
     assert state.attempt_order(THREE) == ["a", "b", "c"]
 
 
-def test_a_read_success_on_a_fallback_switches_and_stamps_the_switch(caplog):
+def test_a_read_success_on_a_fallback_switches_and_stamps_the_switch():
     clock = Clock()
     state = DatabaseUrlState(now=clock)
     state.attempt_order(GAIA)
