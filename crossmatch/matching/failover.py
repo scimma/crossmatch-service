@@ -75,6 +75,9 @@ def read_with_failover(catalog_config: dict, url_state, read: Callable[[dict], o
             'Every catalog URL is long-failed; skipping the catalog', catalog=name
         )
         raise CatalogUrlsUnavailable(f'{name}: every configured URL is long-failed')
+    # Decided once, before any read: another worker or the probe may switch the
+    # current copy while this batch is reading.
+    current = url_state.current_url(catalog_config)
 
     last_error = None
     for url in order:
@@ -99,7 +102,8 @@ def read_with_failover(catalog_config: dict, url_state, read: Callable[[dict], o
             raise
         except Exception as exc:
             if is_no_overlap(exc):
-                url_state.record_read_success(catalog_config, url)
+                # lsdb raises this from the catalog's cached structure without
+                # contacting the host, so it says nothing about the copy's health.
                 raise
             if is_transient_read_error(exc):
                 url_state.record_failure(catalog_config, url, 'retries_exhausted')
@@ -111,7 +115,7 @@ def read_with_failover(catalog_config: dict, url_state, read: Callable[[dict], o
                 )
                 last_error = exc
                 continue
-            if url == url_state.current_url(catalog_config):
+            if url == current:
                 raise
             url_state.record_copy_mismatch(catalog_config, url)
             logger.error(

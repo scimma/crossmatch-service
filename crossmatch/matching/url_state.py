@@ -13,7 +13,7 @@ and tests of the compute step).
 """
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -23,6 +23,11 @@ from core.log import get_logger
 from core.models import CatalogUrlHealth
 
 logger = get_logger(__name__)
+
+# A row for a URL that is no longer configured is kept while workers with an
+# older URL list may still be running, and deleted once it has gone this long
+# without a write.
+_UNCONFIGURED_ROW_GRACE = timedelta(days=1)
 
 
 def catalog_urls(catalog_config: dict) -> list[str]:
@@ -213,12 +218,14 @@ class DatabaseUrlState:
                 row.save()
 
     def _reconcile(self, catalog_config: dict) -> list:
-        """Make the catalog's rows match its configured URLs.
+        """Make sure the catalog's configured URLs have rows and one is current.
 
         Creates a row for each configured URL (a row created by another worker
-        at the same moment is taken as it is), then, under the row lock, deletes
-        rows for URLs no longer configured and makes the first-listed URL current
-        when none is.
+        at the same moment is taken as it is). Under the row lock, it makes the
+        first-listed URL current when no configured URL is. During a rolling
+        change of the URL list, workers with different lists share these rows,
+        so a row for a URL this worker does not list is left alone unless it
+        has gone a day without a write.
 
         Args:
             catalog_config: The catalog's ``CROSSMATCH_CATALOGS`` entry.
@@ -232,12 +239,26 @@ class DatabaseUrlState:
             CatalogUrlHealth.objects.get_or_create(catalog=name, url=url)
         with transaction.atomic():
             rows = self._locked(catalog_config)
-            stale = [row.pk for row in rows if row.url not in urls]
+            cutoff = self._now() - _UNCONFIGURED_ROW_GRACE
+            stale = [
+                row.pk
+                for row in rows
+                if row.url not in urls and row.updated_at < cutoff
+            ]
             if stale:
                 CatalogUrlHealth.objects.filter(pk__in=stale).delete()
-            by_url = {row.url: row for row in rows if row.url in urls}
+            by_url = {row.url: row for row in rows}
+            for url in urls:
+                if url not in by_url:
+                    by_url[url], _ = CatalogUrlHealth.objects.get_or_create(
+                        catalog=name, url=url
+                    )
             ordered = [by_url[url] for url in urls]
             if not any(row.is_current for row in ordered):
+                for row in rows:
+                    if row.is_current and row.pk not in stale:
+                        row.is_current = False
+                        row.save(update_fields=['is_current', 'updated_at'])
                 ordered[0].is_current = True
                 ordered[0].save(update_fields=['is_current', 'updated_at'])
             return ordered

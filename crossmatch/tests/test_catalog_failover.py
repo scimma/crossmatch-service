@@ -174,7 +174,9 @@ def test_a_deterministic_error_on_the_current_copy_fails_loud():
     assert state.calls == []
 
 
-def test_no_overlap_from_a_fallback_is_a_served_read():
+def test_no_overlap_from_a_fallback_records_nothing():
+    # lsdb raises "Catalogs do not overlap" from a cached catalog's structure
+    # without contacting the host, so it proves nothing about the copy's health.
     state = RecordingState(GAIA['hats_urls'])
     read = _reader(
         {
@@ -185,13 +187,10 @@ def test_no_overlap_from_a_fallback_is_a_served_read():
 
     with pytest.raises(RuntimeError, match='do not overlap'):
         read_with_failover(GAIA, state, read)
-    assert state.calls == [
-        ('failure', 'https://slac/g', 'retries_exhausted'),
-        ('success', 'https://uw/g'),
-    ]
+    assert state.calls == [('failure', 'https://slac/g', 'retries_exhausted')]
 
 
-def test_no_overlap_from_a_failing_current_copy_ends_its_failure_period():
+def test_no_overlap_from_a_failing_current_copy_does_not_end_its_failure_period():
     state = RecordingState(['https://uw/g', 'https://slac/g'], current='https://slac/g')
     read = _reader(
         {
@@ -202,7 +201,23 @@ def test_no_overlap_from_a_failing_current_copy_ends_its_failure_period():
 
     with pytest.raises(RuntimeError, match='do not overlap'):
         read_with_failover(GAIA, state, read)
-    assert state.calls[-1] == ('success', 'https://slac/g')
+    assert ('success', 'https://slac/g') not in state.calls
+
+
+def test_a_copy_made_current_mid_read_is_still_a_mismatch():
+    # The current copy is decided when the reads start: another worker (or the
+    # probe) switching to the fallback while this batch reads it must not turn
+    # the fallback's deterministic error into a whole-batch failure.
+    state = RecordingState(GAIA['hats_urls'])
+
+    def read(cfg):
+        if cfg['hats_url'] == 'https://slac/g':
+            raise TRANSIENT
+        state.current = 'https://uw/g'
+        raise ValueError('gaia: requested columns not found')
+
+    with pytest.raises(CatalogCopyMismatch):
+        read_with_failover(GAIA, state, read)
 
 
 @pytest.mark.parametrize(

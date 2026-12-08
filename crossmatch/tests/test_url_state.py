@@ -171,17 +171,52 @@ def test_a_copy_mismatch_is_stamped_without_starting_a_failure_period():
     assert row.failing_since is None
 
 
-def test_a_removed_url_loses_its_row_and_the_first_listed_becomes_current():
+NARROWED = {**GAIA, "hats_url": "https://slac/g", "hats_urls": ["https://slac/g"]}
+
+
+def test_a_removed_url_is_left_out_and_the_first_listed_becomes_current():
     state = DatabaseUrlState()
     state.attempt_order(GAIA)
     state.record_read_success(GAIA, "https://uw/g")
 
-    narrowed = {**GAIA, "hats_url": "https://slac/g", "hats_urls": ["https://slac/g"]}
-    assert state.attempt_order(narrowed) == ["https://slac/g"]
-    assert list(
-        CatalogUrlHealth.objects.filter(catalog="gaia").values_list("url", flat=True)
-    ) == ["https://slac/g"]
-    assert _current(narrowed) == "https://slac/g"
+    assert state.attempt_order(NARROWED) == ["https://slac/g"]
+    assert _current(NARROWED) == "https://slac/g"
+    # Kept while a worker with the older URL list may still be running.
+    assert CatalogUrlHealth.objects.filter(catalog="gaia", url="https://uw/g").exists()
+
+
+def test_workers_with_different_url_lists_keep_each_others_rows():
+    # A rolling change of a *_HATS_URL: an old worker (one URL) and a new one
+    # (two URLs) reconcile the same catalog in turn.
+    clock = Clock()
+    new = DatabaseUrlState(now=clock)
+    old = DatabaseUrlState(now=clock)
+    new.attempt_order(GAIA)
+    new.record_failure(GAIA, "https://uw/g", "retries_exhausted")
+
+    old.attempt_order(NARROWED)
+    assert new.attempt_order(GAIA) == ["https://slac/g", "https://uw/g"]
+    assert _row(GAIA, "https://uw/g").failing_since is not None
+
+
+def test_a_configured_row_missing_under_the_lock_is_recreated():
+    state = DatabaseUrlState()
+    state.attempt_order(GAIA)
+    CatalogUrlHealth.objects.filter(catalog="gaia", url="https://uw/g").delete()
+    assert state.attempt_order(GAIA) == ["https://slac/g", "https://uw/g"]
+
+
+def test_an_unconfigured_row_untouched_for_a_day_is_pruned():
+    clock = Clock()
+    state = DatabaseUrlState(now=clock)
+    state.attempt_order(GAIA)
+    CatalogUrlHealth.objects.filter(catalog="gaia", url="https://uw/g").update(
+        updated_at=clock.now - timedelta(days=1, minutes=1)
+    )
+    state.attempt_order(NARROWED)
+    assert not CatalogUrlHealth.objects.filter(
+        catalog="gaia", url="https://uw/g"
+    ).exists()
 
 
 def test_failing_urls_lists_every_url_in_a_failure_period():

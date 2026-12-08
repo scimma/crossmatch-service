@@ -187,3 +187,28 @@ def test_the_replay_compute_path_leaves_url_health_untouched(monkeypatch, moc_co
 
     assert result.catalog_outcomes == {'gaia': 'matched'}
     assert not CatalogUrlHealth.objects.exists()
+
+
+@pytest.mark.django_db
+@override_settings(CROSSMATCH_CATALOGS=[GAIA, OTHER])
+def test_every_copy_failing_skips_only_that_catalog(monkeypatch, moc_configs):
+    # Covers AE2: both Gaia copies fail transiently, Gaia is skipped for the
+    # batch, both outage clocks start, and the other catalog still publishes.
+    alert = AlertFactory(status=Alert.Status.QUEUED)
+    _reads(
+        monkeypatch,
+        {
+            'https://slac/g': TRANSIENT,
+            'https://uw/g': TRANSIENT,
+            'https://other/o': _match_row(alert),
+        },
+    )
+
+    crossmatch_batch([str(alert.uuid)])
+
+    alert.refresh_from_db()
+    assert alert.status == Alert.Status.MATCHED
+    record = ObjectCrossmatchRecord.objects.get(alert=alert)
+    assert record.catalog_outcomes['gaia'] == 'skipped_read_failure'
+    for url in GAIA['hats_urls']:
+        assert _row('gaia', url).failing_since is not None
