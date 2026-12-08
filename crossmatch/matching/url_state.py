@@ -51,6 +51,17 @@ class InMemoryUrlState:
         """
         return catalog_urls(catalog_config)
 
+    def current_url(self, catalog_config: dict) -> str:
+        """The first-listed URL.
+
+        Args:
+            catalog_config: The catalog's ``CROSSMATCH_CATALOGS`` entry.
+
+        Returns:
+            The URL treated as current.
+        """
+        return catalog_urls(catalog_config)[0]
+
     def record_read_success(self, catalog_config: dict, url: str) -> None:
         """Ignore a read success."""
 
@@ -95,6 +106,17 @@ class DatabaseUrlState:
         if current.failing_since and not current.long_failed:
             order.append(current.url)
         return order
+
+    def current_url(self, catalog_config: dict) -> str:
+        """The catalog's current URL, whether or not it is failing.
+
+        Args:
+            catalog_config: The catalog's ``CROSSMATCH_CATALOGS`` entry.
+
+        Returns:
+            The URL marked current.
+        """
+        return next(row.url for row in self._reconcile(catalog_config) if row.is_current)
 
     def failing_urls(self, catalog_config: dict) -> list[str]:
         """The catalog's URLs that are in a failure period, long-failed or not.
