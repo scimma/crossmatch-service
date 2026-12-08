@@ -20,6 +20,8 @@ from core.provenance import catalog_releases, crossmatch_radius_arcsec, reliabil
 from matching.catalog import (
     CatalogCoverageUnavailable, catalog_moc, crossmatch_alerts, is_transient_read_error,
 )
+from matching.failover import CatalogCopyMismatch, CatalogUrlsUnavailable, read_with_failover
+from matching.url_state import DatabaseUrlState, InMemoryUrlState
 from matching.payload import build_catalog_payload, build_published_payload
 from matching.tns_match import find_tns_match, tns_payload
 from core.log import get_logger
@@ -577,7 +579,8 @@ def _classify_catalog(search_outcomes, alerts_df, catalog_config, outcome):
     return search_outcomes
 
 
-def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None):
+def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None,
+                       url_state=None):
     """Crossmatch alerts against every configured catalog, in memory.
 
     This is the compute step shared by ``crossmatch_batch`` and the replay tool:
@@ -593,6 +596,10 @@ def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None):
         on_tns: Called with the :class:`TnsResult` before any catalog is read.
         on_catalog: Called as ``on_catalog(name, outcome, records)`` after each
             catalog, in configured order.
+        url_state: Orders each catalog's copies and records their outcomes
+            (``matching.url_state``). Defaults to an in-memory state that
+            tries the copies in configured order and records nothing, so the
+            replay tool never changes the shared state production uses.
 
     Returns:
         The :class:`CrossmatchResult`.
@@ -638,12 +645,19 @@ def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None):
     # The >=1-success guard (R3) below still fails the whole batch closed when
     # EVERY catalog errored, so a broad outage reverts instead of publishing empty
     # crossmatches.
+    if url_state is None:
+        url_state = InMemoryUrlState()
     search_outcomes = {}
     for catalog_config in settings.CROSSMATCH_CATALOGS:
         catalog_name = catalog_config['name']
         records = []
+        # The footprint map is taken from the copy that served the read.
+        served_config = catalog_config
         try:
-            result_df = crossmatch_alerts(alerts_catalog, catalog_config)
+            result_df, served_config = read_with_failover(
+                catalog_config, url_state,
+                lambda cfg: crossmatch_alerts(alerts_catalog, cfg),
+            )
         except SoftTimeLimitExceeded:
             # The batch soft time limit must self-heal by reverting (R4), never
             # be misread as a catalog skip. It can fire while a transient read
@@ -662,6 +676,13 @@ def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None):
                 logger.info('No spatial overlap with catalog',
                             catalog=catalog_name, total=len(clean_df))
                 outcome = CATALOG_NO_OVERLAP
+            # No copy of the catalog could be read, or a fallback copy does not
+            # match the configured catalog: skip it for this batch (the failover
+            # loop has logged and recorded which copy failed and why).
+            elif isinstance(exc, (CatalogUrlsUnavailable, CatalogCopyMismatch)):
+                logger.warning('Catalog skipped: no usable copy served the read',
+                               catalog=catalog_name, error=str(exc))
+                outcome = CATALOG_SKIPPED
             # Decide skip-vs-fail-loud by the transient classification, not by
             # exception type. A DETERMINISTIC error -- a bad/missing/colliding
             # column raised by _get_catalog (ValueError), or a dependency/
@@ -696,7 +717,7 @@ def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None):
         result.records.extend(records)
         if search_outcomes is not None:
             search_outcomes = _classify_catalog(
-                search_outcomes, alerts_df, catalog_config, outcome
+                search_outcomes, alerts_df, served_config, outcome
             )
         if on_catalog is not None:
             on_catalog(catalog_name, outcome, records)
@@ -826,6 +847,7 @@ def crossmatch_batch(batch_ids: list, match_version: int = 1) -> None:
             alert_rows,
             on_tns=_persist_tns_associations,
             on_catalog=_persist_catalog,
+            url_state=DatabaseUrlState(),
         )
         all_notifications = [
             Notification(
