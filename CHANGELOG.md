@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Added
+
+- Alerts can be crossmatched against Gaia DR4 (`gaia_dr4`) alongside Gaia DR3, which is unchanged. Gaia DR4 is off unless a cluster sets `GAIA_DR4_ENABLED=true`, and it stays off on PROD until the LSDB team declares its DR4 import published (data.lsdb.io still calls it provisional). It has no S3 copy, so it is read from data.lsdb.io's SLAC copy first and its UW copy second through the catalog URL failover (`GAIA_DR4_HATS_URL`). Each match carries the Gaia DR3 payload columns that DR4 still has (DR4 dropped `astrometric_excess_noise_sig`) plus `phot_variable_flag`, `phot_variable_best_class`, `phot_variable_score`, `unreliable_astrometry` and `unreliable_g_photometry`. `gaia_dr4.phot_variable_score` is a new filter, and `gaia_dr4.parallax_over_error` filters on DR4's own stored value. Many Gaia DR4 sources keep their Gaia DR3 `source_id` but not all do, so `/api/describe` warns that an equal `source_id` in the two Gaia catalogs is not guaranteed to be the same source; DR4 positions are at epoch J2017.5.
+
 ## [0.21.0] - 2026-12-08
 
 ### Added

@@ -577,3 +577,86 @@ def test_recent_crossmatches_still_ignores_other_unknown_params(client, openapi_
     assert resp.status_code == 200
     openapi_validate('recent_crossmatches', 200, resp.json())
     assert resp.json()['count'] == 1
+
+
+# --- Gaia DR4 ---
+
+
+def _with_gaia_dr4():
+    from django.test import override_settings
+
+    from tests.gaia_dr4 import catalogs_with_gaia_dr4
+
+    return override_settings(CROSSMATCH_CATALOGS=catalogs_with_gaia_dr4())
+
+
+def test_gaia_dr4_filters_are_offered_when_it_is_in_service():
+    with _with_gaia_dr4():
+        names = {p.name for p in filter_parameters()}
+    for name in (
+        'gaia_dr4.phot_variable_score_min', 'gaia_dr4.phot_variable_score_max',
+        'gaia_dr4.parallax_over_error_min', 'gaia_dr4.parallax_over_error_max',
+        'gaia_dr4.ruwe_max',
+    ):
+        assert name in names, name
+    assert POE_MIN in names
+
+
+def test_no_gaia_dr4_filter_by_default():
+    assert not [p.name for p in filter_parameters() if p.name.startswith('gaia_dr4.')]
+
+
+@pytest.mark.django_db
+def test_gaia_dr4_parallax_over_error_filters_on_the_stored_column(client):
+    # DR4 stores its own parallax_over_error; it is not recomputed from
+    # parallax / parallax_error as Gaia DR3's is.
+    high = matched(
+        catalog='gaia_dr4',
+        payload={'parallax': 1.0, 'parallax_error': 1.0, 'parallax_over_error': 8.0},
+    )
+    low = matched(
+        catalog='gaia_dr4',
+        payload={'parallax': 9.0, 'parallax_error': 1.0, 'parallax_over_error': 2.0},
+        ra=181.0,
+    )
+    body = {
+        'inputs': [_id(high), _id(low)],
+        'filters': {'gaia_dr4.parallax_over_error_min': 5},
+    }
+
+    with _with_gaia_dr4():
+        resp = _post(client, body)
+
+    assert resp.status_code == 200
+    assert [r['qualifies'] for r in results_of(resp)] == [True, False]
+
+
+@pytest.mark.django_db
+def test_gaia_dr4_variability_score_filter(client):
+    variable = matched(catalog='gaia_dr4', payload={'phot_variable_score': 0.9})
+    quiet = matched(catalog='gaia_dr4', payload={'phot_variable_score': 0.1}, ra=181.0)
+    body = {
+        'inputs': [_id(variable), _id(quiet)],
+        'filters': {'gaia_dr4.phot_variable_score_min': 0.5},
+    }
+
+    with _with_gaia_dr4():
+        resp = _post(client, body)
+
+    assert resp.status_code == 200
+    assert [r['qualifies'] for r in results_of(resp)] == [True, False]
+
+
+@pytest.mark.django_db
+def test_filters_on_both_gaia_releases_span_catalogs(client):
+    alert = matched(payload=gaia(12.0))
+    body = {
+        'inputs': [_id(alert)],
+        'filters': {POE_MIN: 5, 'gaia_dr4.phot_variable_score_min': 0.5},
+    }
+
+    with _with_gaia_dr4():
+        resp = _post(client, body)
+
+    assert resp.status_code == 400
+    assert resp.json()['code'] == ErrorCode.FILTERS_SPAN_CATALOGS

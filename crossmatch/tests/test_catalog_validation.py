@@ -186,8 +186,9 @@ def test_filter_column_missing_from_payload_columns_raises_at_import():
         "path = pathlib.Path('project/settings.py').resolve()\n"
         "src = path.read_text()\n"
         "old = \"'ruwe': 'dimensionless',\"\n"
-        "assert src.count(old) == 1, 'filter declaration not found'\n"
-        "src = src.replace(old, \"'not_a_payload_column': 'dimensionless',\")\n"
+        # Gaia DR3's declaration comes first; Gaia DR4 repeats it further down.
+        "assert src.count(old) >= 1, 'filter declaration not found'\n"
+        "src = src.replace(old, \"'not_a_payload_column': 'dimensionless',\", 1)\n"
         "mod = types.ModuleType('project.settings')\n"
         "mod.__file__ = str(path)\n"
         "exec(compile(src, str(path), 'exec'), mod.__dict__)\n"

@@ -33,4 +33,6 @@ crossmatch:
   skymapper_hats_url: "https://data.lsdb.io/hats/skymapper_dr4"
   euclid_dr1_mer_deep_hats_url: "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_deep_survey"
   euclid_dr1_mer_wide_hats_url: "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey"
+  gaia_dr4_hats_url: "http://slac.data.lsdb.io:10942/lsdb/gaia_dr4,https://data.lsdb.io/hats/gaia_dr4"
+  gaia_dr4_enabled: true
   radius_arcsec: 1.0

@@ -508,3 +508,25 @@ def test_any_all_mode_catalog_gets_the_several_sources_note():
     from chat_mcp.tools import catalog_names_text
 
     assert 'Deep Cat R1 can list several coincident sources' in catalog_names_text()
+
+
+def test_chat_text_names_both_gaia_releases_when_gaia_dr4_is_in_service():
+    from chat_mcp.tools import _summary_description, catalog_names_text
+    from chat_mcp.views import instructions
+    from tests.gaia_dr4 import catalogs_with_gaia_dr4
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_gaia_dr4()):
+        names = catalog_names_text()
+        summary = _summary_description()
+        server = instructions()
+
+    assert 'Gaia DR3, Gaia DR4,' in names
+    assert 'Gaia DR4 is gaia_dr4' in summary
+    assert 'Gaia DR4' in server
+
+
+def test_chat_text_omits_gaia_dr4_by_default():
+    from chat_mcp.tools import _summary_description, catalog_names_text
+
+    assert 'Gaia DR4' not in catalog_names_text()
+    assert 'gaia_dr4' not in _summary_description()
