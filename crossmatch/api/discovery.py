@@ -93,9 +93,11 @@ _SOURCE_ID_MEANINGS = {
     ),
     'gaia_dr4': (
         'The Gaia DR4 source_id: the unique identifier of the Gaia source, a '
-        '64-bit integer served as a decimal string. It is a new DR4 identifier, '
-        'not the Gaia DR3 source_id: the same star has different source_id '
-        'values in gaia_dr3 and gaia_dr4.'
+        '64-bit integer served as a decimal string. Many Gaia DR4 sources keep '
+        'their Gaia DR3 source_id and some do not (new, merged or split '
+        'sources), so an equal source_id in gaia_dr3 and gaia_dr4 is not '
+        "guaranteed to name the same source; Gaia's dr3_neighbourhood table "
+        'maps Gaia DR3 sources to Gaia DR4.'
     ),
     'des_y6_gold': (
         'The DES Y6 Gold COADD_OBJECT_ID: the unique identifier of the coadd '

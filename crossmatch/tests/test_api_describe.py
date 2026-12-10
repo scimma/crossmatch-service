@@ -342,7 +342,8 @@ def test_gaia_dr4_is_described_with_its_own_identifier_and_epoch(client, openapi
     assert dr4['release'] == 'Gaia DR4'
     meaning = dr4['catalog_source_id']['description']
     assert 'Gaia DR4 source_id' in meaning
-    assert 'not' in meaning and 'Gaia DR3' in meaning
+    assert 'not guaranteed to name the same source' in meaning
+    assert 'dr3_neighbourhood' in meaning
     assert dr4['coverage_map']['footprint_moc_order'] == 8
     assert dr4['coverage_map']['resolution_arcmin'] == pytest.approx(13.7, abs=0.1)
     assert 'J2017.5 for Gaia DR4' in conventions

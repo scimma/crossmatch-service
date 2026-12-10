@@ -77,7 +77,7 @@ maps its wire format onto the common Alert shape.
 A large astronomical source catalog stored in HATS (Hierarchical Adaptive Tiling Scheme)
 format and queried via LSDB on the Dask cluster — Gaia DR3, DES Y6 Gold, DELVE DR3 Gold,
 SkyMapper DR4, Euclid DR1 MER Deep, Euclid DR1 MER Wide, and, on clusters that switch it on,
-Gaia DR4 (a separate catalog from Gaia DR3, with its own source_id values). Column naming is inconsistent across catalogs: some lowercase, some
+Gaia DR4 (a separate catalog from Gaia DR3; many, not all, of its source_id values match DR3's). Column naming is inconsistent across catalogs: some lowercase, some
 uppercase, and SkyMapper coordinates carry a J2000 suffix.
 
 ### Catalog copy

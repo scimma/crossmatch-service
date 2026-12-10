@@ -305,10 +305,11 @@ CROSSMATCH_CATALOGS = [
 ]
 
 # Gaia DR4 gaia_source, published alongside Gaia DR3 (listed right after it).
-# Its source_id values are new DR4 identifiers, not DR3's, and its positions are
-# at epoch J2017.5. The payload carries the Gaia DR3 columns DR4 still has (it
-# dropped astrometric_excess_noise_sig) plus DR4's variability classification
-# and reliability flags; parallax_over_error is DR4's own column.
+# Many of its source_id values are Gaia DR3's, but not all, so the two catalogs
+# are not joined on source_id; its positions are at epoch J2017.5. The payload
+# carries the Gaia DR3 columns DR4 still has (it dropped
+# astrometric_excess_noise_sig) plus DR4's variability classification and
+# reliability flags; parallax_over_error is DR4's own column.
 if GAIA_DR4_ENABLED:
     _gaia_dr3_index = next(
         i for i, cat in enumerate(CROSSMATCH_CATALOGS) if cat['name'] == 'gaia_dr3'
