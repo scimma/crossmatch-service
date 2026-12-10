@@ -27,6 +27,12 @@ GAIA_HATS_URL = os.getenv('GAIA_HATS_URL', 's3://stpubdata/gaia/gaia_dr3/public/
 DES_HATS_URL = os.getenv('DES_HATS_URL', 's3://stpubdata/mast/public/des/hats/des_y6_gold')
 DELVE_HATS_URL = os.getenv('DELVE_HATS_URL', 's3://stpubdata/mast/public/delve/hats/delve_dr3_gold')
 SKYMAPPER_HATS_URL = os.getenv('SKYMAPPER_HATS_URL', 'https://data.lsdb.io/hats/skymapper_dr4')
+# Gaia DR4 has no S3 copy. data.lsdb.io serves it from SLAC and from UW (the
+# host that also serves SkyMapper); SLAC is read first and UW is the fallback.
+GAIA_DR4_HATS_URL = os.getenv(
+    'GAIA_DR4_HATS_URL',
+    'http://slac.data.lsdb.io:10942/lsdb/gaia_dr4,https://data.lsdb.io/hats/gaia_dr4',
+)
 # Euclid DR1 MER object catalogues, HATS collections published by IRSA.
 EUCLID_DR1_MER_DEEP_HATS_URL = os.getenv(
     'EUCLID_DR1_MER_DEEP_HATS_URL',
@@ -40,6 +46,7 @@ EUCLID_DR1_MER_WIDE_HATS_URL = os.getenv(
 # read from the HATS build, so the web tier and API never open LSDB to report
 # them. Change a label together with its HATS URL when a new release is served.
 GAIA_RELEASE = os.getenv('GAIA_RELEASE', 'Gaia DR3')
+GAIA_DR4_RELEASE = os.getenv('GAIA_DR4_RELEASE', 'Gaia DR4')
 DES_RELEASE = os.getenv('DES_RELEASE', 'DES Y6 Gold')
 DELVE_RELEASE = os.getenv('DELVE_RELEASE', 'DELVE DR3 Gold')
 SKYMAPPER_RELEASE = os.getenv('SKYMAPPER_RELEASE', 'SkyMapper DR4')
@@ -47,20 +54,24 @@ EUCLID_DR1_MER_DEEP_RELEASE = os.getenv('EUCLID_DR1_MER_DEEP_RELEASE', 'Euclid D
 EUCLID_DR1_MER_WIDE_RELEASE = os.getenv('EUCLID_DR1_MER_WIDE_RELEASE', 'Euclid DR1 MER Wide')
 
 
-def _env_enabled(name):
-    """Read an on/off switch that defaults to on.
+def _env_enabled(name, default=True):
+    """Read an on/off switch.
 
     Args:
         name: The environment variable.
+        default: The value when the variable is unset.
 
     Returns:
-        ``True`` when unset or set to true/1/yes, ``False`` for false/0/no
-        (case-insensitive).
+        ``default`` when unset, ``True`` for true/1/yes, ``False`` for
+        false/0/no (case-insensitive).
 
     Raises:
         ImproperlyConfigured: For any other value.
     """
-    raw = os.getenv(name, 'true').strip().lower()
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    raw = raw.strip().lower()
     if raw in ('true', '1', 'yes'):
         return True
     if raw in ('false', '0', 'no'):
@@ -74,6 +85,9 @@ def _env_enabled(name):
 # matching, provenance, /api/describe, chat and the web page all omit it.
 EUCLID_DR1_MER_DEEP_ENABLED = _env_enabled('EUCLID_DR1_MER_DEEP_ENABLED')
 EUCLID_DR1_MER_WIDE_ENABLED = _env_enabled('EUCLID_DR1_MER_WIDE_ENABLED')
+# Gaia DR4 is off unless a cluster turns it on, so a new image never starts
+# publishing it on a cluster that has not opted in.
+GAIA_DR4_ENABLED = _env_enabled('GAIA_DR4_ENABLED', default=False)
 
 
 def _env_moc_order(name, default):
@@ -112,6 +126,7 @@ def _env_moc_order(name, default):
 # HATS URL. Order 8 is about 14 arcmin pixels, 6 about 55, 10 about 3.4. An
 # empty value reports the order as not configured.
 GAIA_FOOTPRINT_MOC_ORDER = _env_moc_order('GAIA_FOOTPRINT_MOC_ORDER', 8)
+GAIA_DR4_FOOTPRINT_MOC_ORDER = _env_moc_order('GAIA_DR4_FOOTPRINT_MOC_ORDER', 8)
 DES_FOOTPRINT_MOC_ORDER = _env_moc_order('DES_FOOTPRINT_MOC_ORDER', 6)
 DELVE_FOOTPRINT_MOC_ORDER = _env_moc_order('DELVE_FOOTPRINT_MOC_ORDER', 10)
 SKYMAPPER_FOOTPRINT_MOC_ORDER = _env_moc_order('SKYMAPPER_FOOTPRINT_MOC_ORDER', 6)
@@ -288,6 +303,62 @@ CROSSMATCH_CATALOGS = [
         'filter_columns': {},
     },
 ]
+
+# Gaia DR4 gaia_source, published alongside Gaia DR3 (listed right after it).
+# Its source_id values are new DR4 identifiers, not DR3's, and its positions are
+# at epoch J2017.5. The payload carries the Gaia DR3 columns DR4 still has (it
+# dropped astrometric_excess_noise_sig) plus DR4's variability classification
+# and reliability flags; parallax_over_error is DR4's own column.
+if GAIA_DR4_ENABLED:
+    _gaia_dr3_index = next(
+        i for i, cat in enumerate(CROSSMATCH_CATALOGS) if cat['name'] == 'gaia_dr3'
+    )
+    CROSSMATCH_CATALOGS.insert(_gaia_dr3_index + 1, {
+        'name': 'gaia_dr4',
+        'hats_url': GAIA_DR4_HATS_URL,
+        'release': GAIA_DR4_RELEASE,
+        'footprint_moc_order': GAIA_DR4_FOOTPRINT_MOC_ORDER,
+        'source_id_column': 'source_id',
+        'ra_column': 'ra',
+        'dec_column': 'dec',
+        # Upstream-native case; Gaia is lowercase.
+        'payload_columns': [
+            # brightness
+            'phot_g_mean_mag', 'phot_bp_mean_mag', 'phot_rp_mean_mag',
+            'phot_g_mean_flux_over_error', 'phot_bp_mean_flux_over_error',
+            'phot_rp_mean_flux_over_error',
+            # variability: flag, best class label and its score
+            'phot_variable_flag', 'phot_variable_best_class', 'phot_variable_score',
+            # location
+            'ra', 'dec', 'ra_error', 'dec_error', 'parallax', 'parallax_error',
+            'parallax_over_error', 'pmra', 'pmra_error', 'pmdec', 'pmdec_error',
+            'ref_epoch',
+            # classification
+            'classprob_dsc_combmod_star', 'classprob_dsc_combmod_galaxy',
+            'classprob_dsc_combmod_quasar',
+            # quality
+            'ruwe', 'astrometric_excess_noise',
+            'unreliable_astrometry', 'unreliable_g_photometry',
+        ],
+        # Key values for the chat connector (see gaia_dr3).
+        'key_columns': [
+            'phot_g_mean_mag', 'parallax', 'parallax_error',
+            'classprob_dsc_combmod_star', 'classprob_dsc_combmod_galaxy',
+        ],
+        # Filterable columns with units (see gaia_dr3).
+        'filter_columns': {
+            'parallax': 'mas',
+            'parallax_error': 'mas',
+            'parallax_over_error': 'dimensionless',
+            'pmra': 'mas/yr',
+            'pmdec': 'mas/yr',
+            'ruwe': 'dimensionless',
+            'classprob_dsc_combmod_star': 'probability',
+            'classprob_dsc_combmod_galaxy': 'probability',
+            'classprob_dsc_combmod_quasar': 'probability',
+            'phot_variable_score': 'probability',
+        },
+    })
 
 # Euclid DR1 MER: one Rubin source can line up with several Euclid sources at
 # Euclid's depth, so both catalogs keep every source within the radius (up to

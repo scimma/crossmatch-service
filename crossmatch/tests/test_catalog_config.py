@@ -166,3 +166,124 @@ def test_a_duplicate_url_is_refused():
 def test_probe_interval_and_long_failed_threshold_defaults():
     assert settings.CROSSMATCH_CATALOG_PROBE_INTERVAL_SECONDS == 3600
     assert settings.CROSSMATCH_CATALOG_LONG_FAILED_SECONDS == 86400
+
+
+# --- Gaia DR4 ----------------------------------------------------------------------
+
+GAIA_DR4_SLAC = "http://slac.data.lsdb.io:10942/lsdb/gaia_dr4"
+GAIA_DR4_UW = "https://data.lsdb.io/hats/gaia_dr4"
+# The Gaia DR3 payload columns that Gaia DR4 still has (all but
+# astrometric_excess_noise_sig), plus DR4's variability and reliability columns.
+GAIA_DR4_EXPECTED_COLUMNS = {
+    "phot_g_mean_mag", "phot_bp_mean_mag", "phot_rp_mean_mag",
+    "phot_g_mean_flux_over_error", "phot_bp_mean_flux_over_error",
+    "phot_rp_mean_flux_over_error",
+    "ra", "dec", "ra_error", "dec_error", "parallax", "parallax_error",
+    "parallax_over_error", "pmra", "pmra_error", "pmdec", "pmdec_error", "ref_epoch",
+    "classprob_dsc_combmod_star", "classprob_dsc_combmod_galaxy",
+    "classprob_dsc_combmod_quasar",
+    "ruwe", "astrometric_excess_noise",
+    "phot_variable_flag", "phot_variable_best_class", "phot_variable_score",
+    "unreliable_astrometry", "unreliable_g_photometry",
+}
+
+
+def _gaia_dr4_settings(env: dict) -> subprocess.CompletedProcess:
+    """Import settings with ``env`` applied and GAIA_DR4_* otherwise unset."""
+    code = (
+        "import json, project.settings as s; "
+        "print(json.dumps([{k: c.get(k) for k in ('name', 'release', 'hats_url', "
+        "'hats_urls', 'footprint_moc_order', 'source_id_column', 'ra_column', "
+        "'dec_column', 'match_mode', 'payload_columns', 'key_columns', "
+        "'filter_columns', 'derived_filter_columns', 'skip_point_map')} "
+        "for c in s.CROSSMATCH_CATALOGS]))"
+    )
+    base = {k: v for k, v in os.environ.items() if not k.startswith("GAIA_DR4_")}
+    return subprocess.run(
+        [sys.executable, "-c", code], cwd=APP_ROOT,
+        env={**base, **env}, capture_output=True, text=True,
+    )
+
+
+def _dr4_on(extra: dict | None = None) -> list[dict]:
+    result = _gaia_dr4_settings({"GAIA_DR4_ENABLED": "true", **(extra or {})})
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_gaia_dr4_is_off_by_default():
+    result = _gaia_dr4_settings({})
+    assert result.returncode == 0, result.stderr
+    names = [c["name"] for c in json.loads(result.stdout)]
+    assert "gaia_dr4" not in names
+    assert "gaia_dr3" in names
+
+
+def test_gaia_dr4_switched_on_follows_gaia_dr3():
+    catalogs = _dr4_on()
+    names = [c["name"] for c in catalogs]
+    assert names[names.index("gaia_dr3") + 1] == "gaia_dr4"
+    dr4 = catalogs[names.index("gaia_dr4")]
+    assert dr4["release"] == "Gaia DR4"
+    assert dr4["footprint_moc_order"] == 8
+    assert (dr4["source_id_column"], dr4["ra_column"], dr4["dec_column"]) == (
+        "source_id", "ra", "dec",
+    )
+    assert dr4["match_mode"] == "nearest"
+    assert not dr4["skip_point_map"]
+
+
+def test_gaia_dr4_reads_slac_first_then_uw_by_default():
+    dr4 = next(c for c in _dr4_on() if c["name"] == "gaia_dr4")
+    assert dr4["hats_urls"] == [GAIA_DR4_SLAC, GAIA_DR4_UW]
+    assert dr4["hats_url"] == GAIA_DR4_SLAC
+
+
+def test_gaia_dr4_url_can_be_overridden_with_a_single_copy():
+    dr4 = next(
+        c for c in _dr4_on({"GAIA_DR4_HATS_URL": GAIA_DR4_UW})
+        if c["name"] == "gaia_dr4"
+    )
+    assert dr4["hats_urls"] == [GAIA_DR4_UW]
+
+
+def test_gaia_dr4_payload_carries_dr3_columns_plus_variability_and_reliability():
+    dr4 = next(c for c in _dr4_on() if c["name"] == "gaia_dr4")
+    payload = dr4["payload_columns"]
+    assert set(payload) == GAIA_DR4_EXPECTED_COLUMNS
+    assert len(payload) == len(set(payload))
+    assert "astrometric_excess_noise_sig" not in payload
+    assert not set(payload) & _ALERT_COLUMNS
+
+
+def test_gaia_dr4_filters_native_parallax_over_error_and_variability_score():
+    catalogs = _dr4_on()
+    dr4 = next(c for c in catalogs if c["name"] == "gaia_dr4")
+    dr3 = next(c for c in catalogs if c["name"] == "gaia_dr3")
+    assert dr4["filter_columns"]["phot_variable_score"] == "probability"
+    assert dr4["filter_columns"]["parallax_over_error"] == "dimensionless"
+    assert not dr4["derived_filter_columns"]
+    assert set(dr3["filter_columns"]) <= set(dr4["filter_columns"])
+    assert dr4["key_columns"] == dr3["key_columns"]
+    # Gaia DR3 keeps its parallax_over_error derived from parallax / parallax_error.
+    assert "parallax_over_error" in dr3["derived_filter_columns"]
+
+
+def test_unparseable_gaia_dr4_switch_is_refused():
+    result = _gaia_dr4_settings({"GAIA_DR4_ENABLED": "maybe"})
+    assert result.returncode != 0
+    assert "ImproperlyConfigured" in result.stderr
+    assert "GAIA_DR4_ENABLED" in result.stderr
+
+
+def test_euclid_switches_still_default_to_on():
+    base = {k: v for k, v in os.environ.items() if not k.startswith("EUCLID_DR1_MER_")}
+    result = subprocess.run(
+        [sys.executable, "-c",
+         "import json, project.settings as s; "
+         "print(json.dumps([c['name'] for c in s.CROSSMATCH_CATALOGS]))"],
+        cwd=APP_ROOT, env=base, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    names = json.loads(result.stdout)
+    assert {"euclid_dr1_mer_deep", "euclid_dr1_mer_wide"} <= set(names)
