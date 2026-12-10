@@ -230,6 +230,8 @@ services:
       EUCLID_DR1_MER_WIDE_HATS_URL: "${EUCLID_DR1_MER_WIDE_HATS_URL:-s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey}"
       EUCLID_DR1_MER_DEEP_ENABLED: "${EUCLID_DR1_MER_DEEP_ENABLED:-true}"
       EUCLID_DR1_MER_WIDE_ENABLED: "${EUCLID_DR1_MER_WIDE_ENABLED:-true}"
+      GAIA_DR4_HATS_URL: "${GAIA_DR4_HATS_URL:-http://slac.data.lsdb.io:10942/lsdb/gaia_dr4,https://data.lsdb.io/hats/gaia_dr4}"
+      GAIA_DR4_ENABLED: "${GAIA_DR4_ENABLED:-false}"
       CROSSMATCH_RADIUS_ARCSEC: "${CROSSMATCH_RADIUS_ARCSEC:-1.0}"
       # Crossmatch replay (docs/runbooks/crossmatch-replay.md); DEV-only tool
       CROSSMATCH_REPLAY_ENABLED: "${CROSSMATCH_REPLAY_ENABLED:-true}"
@@ -380,6 +382,8 @@ services:
       EUCLID_DR1_MER_WIDE_HATS_URL: "${EUCLID_DR1_MER_WIDE_HATS_URL:-s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey}"
       EUCLID_DR1_MER_DEEP_ENABLED: "${EUCLID_DR1_MER_DEEP_ENABLED:-true}"
       EUCLID_DR1_MER_WIDE_ENABLED: "${EUCLID_DR1_MER_WIDE_ENABLED:-true}"
+      GAIA_DR4_HATS_URL: "${GAIA_DR4_HATS_URL:-http://slac.data.lsdb.io:10942/lsdb/gaia_dr4,https://data.lsdb.io/hats/gaia_dr4}"
+      GAIA_DR4_ENABLED: "${GAIA_DR4_ENABLED:-false}"
       HOPSKOTCH_BROKER_URL: "${HOPSKOTCH_BROKER_URL:-kafka://kafka.scimma.org}"
       HOPSKOTCH_TOPIC: "${HOPSKOTCH_TOPIC:-}"
     volumes:

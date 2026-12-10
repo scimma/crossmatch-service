@@ -59,6 +59,7 @@ Rules of the convention:
 For the per-catalog authoritative column lists (the source of truth for what columns exist with what casing), see:
 
 - `docs/references/gaia_dr3-columns.md`
+- `docs/references/gaia_dr4-columns.md`
 - `docs/references/des_y6_gold-columns.md`
 - `docs/references/delve_dr3_gold-columns.md`
 - `docs/references/skymapper_dr4-columns.md`

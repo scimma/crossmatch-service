@@ -173,6 +173,10 @@ crossmatch:
   # Set false to leave a Euclid catalog out of the crossmatch on this cluster.
   euclid_dr1_mer_deep_enabled: true
   euclid_dr1_mer_wide_enabled: true
+  # Gaia DR4, alongside Gaia DR3: SLAC copy first, UW (data.lsdb.io) second.
+  # Off unless a cluster turns it on.
+  gaia_dr4_hats_url: "http://slac.data.lsdb.io:10942/lsdb/gaia_dr4,https://data.lsdb.io/hats/gaia_dr4"
+  gaia_dr4_enabled: false
   radius_arcsec: 1.0
 
 database:

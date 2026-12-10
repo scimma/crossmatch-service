@@ -216,6 +216,14 @@ vars:
     source: plain
     components: [celery-worker, celery-beat, flower]
     optional: true            # settings default the Euclid catalogs to on
+  - name: GAIA_DR4_HATS_URL
+    source: plain
+    components: [celery-worker, celery-beat, flower]
+    optional: true            # settings default to the SLAC then UW copies
+  - name: GAIA_DR4_ENABLED
+    source: plain
+    components: [celery-worker, celery-beat, flower]
+    optional: true            # settings default Gaia DR4 to off
   - name: CROSSMATCH_RADIUS_ARCSEC
     source: plain
     components: [celery-worker, celery-beat, flower]

@@ -970,6 +970,7 @@ Current margin cache status (as of 2026-03-23):
 | Catalog | Margin Cache |
 |---------|-------------|
 | Gaia DR3 | Yes |
+| Gaia DR4 | Yes (10 arcsec) |
 | DES Y6 Gold | Yes |
 | DELVE DR3 Gold | No |
 | SkyMapper DR4 | No |
@@ -991,6 +992,7 @@ At a 1 arcsec crossmatch radius, the practical impact of missing margin caches i
 The system uses a configurable catalog registry (`CROSSMATCH_CATALOGS` in Django settings) that currently includes:
 
 - **Gaia DR3** — accessed from `s3://stpubdata/gaia/gaia_dr3/public/hats` (source ID: `source_id`, RA/Dec columns: `ra`/`dec`)
+- **Gaia DR4** (`gaia_dr4`, off unless `GAIA_DR4_ENABLED=true`) — the `gaia_source` table of data.lsdb.io's HATS collection, which has no S3 copy, read from `http://slac.data.lsdb.io:10942/lsdb/gaia_dr4` (SLAC) and, on failover, `https://data.lsdb.io/hats/gaia_dr4` (UW) (source ID: `source_id`, RA/Dec columns: `ra`/`dec`, epoch J2017.5). Published alongside Gaia DR3, not in place of it: DR4 `source_id`s are new identifiers, so the two Gaia catalogs must not be joined on `source_id`.
 - **DES Y6 Gold** — accessed from `https://data.lsdb.io/hats/des/des_y6_gold` (source ID: `COADD_OBJECT_ID`, RA/Dec columns: `RA`/`DEC`)
 - **DELVE DR3 Gold** — accessed from `https://data.lsdb.io/hats/delve/delve_dr3_gold` (source ID: `COADD_OBJECT_ID`, RA/Dec columns: `RA`/`DEC`)
 - **SkyMapper DR4** — accessed from `https://data.lsdb.io/hats/skymapper_dr4` (source ID: `object_id`, RA/Dec columns: `raj2000`/`dej2000`)
@@ -1247,6 +1249,7 @@ Environment variables:
 - `EUCLID_DR1_MER_DEEP_HATS_URL=s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_deep_survey`
 - `EUCLID_DR1_MER_WIDE_HATS_URL=s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey`
 - `EUCLID_DR1_MER_DEEP_ENABLED=true`, `EUCLID_DR1_MER_WIDE_ENABLED=true`
+- `GAIA_DR4_HATS_URL=http://slac.data.lsdb.io:10942/lsdb/gaia_dr4,https://data.lsdb.io/hats/gaia_dr4`, `GAIA_DR4_ENABLED=false`
 - `CROSSMATCH_RADIUS_ARCSEC=1.0`
 
 **Dask cluster** (see §7.4)

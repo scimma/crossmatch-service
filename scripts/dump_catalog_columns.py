@@ -46,6 +46,10 @@ CATALOGS: dict[str, str] = {
     "skymapper_dr4": os.environ.get(
         "SKYMAPPER_HATS_URL", "https://data.lsdb.io/hats/skymapper_dr4"
     ),
+    "gaia_dr4": os.environ.get(
+        "GAIA_DR4_HATS_URL",
+        "http://slac.data.lsdb.io:10942/lsdb/gaia_dr4,https://data.lsdb.io/hats/gaia_dr4",
+    ),
     "euclid_dr1_mer_deep": os.environ.get(
         "EUCLID_DR1_MER_DEEP_HATS_URL",
         "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_deep_survey",

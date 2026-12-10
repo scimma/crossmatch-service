@@ -184,6 +184,10 @@
   value: {{ .Values.crossmatch.euclid_dr1_mer_deep_enabled | quote }}
 - name: EUCLID_DR1_MER_WIDE_ENABLED
   value: {{ .Values.crossmatch.euclid_dr1_mer_wide_enabled | quote }}
+- name: GAIA_DR4_HATS_URL
+  value: {{ .Values.crossmatch.gaia_dr4_hats_url | quote }}
+- name: GAIA_DR4_ENABLED
+  value: {{ .Values.crossmatch.gaia_dr4_enabled | quote }}
 - name: CROSSMATCH_RADIUS_ARCSEC
   value: {{ .Values.crossmatch.radius_arcsec | quote }}
 - name: CROSSMATCH_BATCH_MAX_WAIT_SECONDS
