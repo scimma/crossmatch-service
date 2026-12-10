@@ -91,6 +91,12 @@ _SOURCE_ID_MEANINGS = {
         'The Gaia DR3 source_id: the unique identifier of the Gaia source, a '
         '64-bit integer served as a decimal string.'
     ),
+    'gaia_dr4': (
+        'The Gaia DR4 source_id: the unique identifier of the Gaia source, a '
+        '64-bit integer served as a decimal string. It is a new DR4 identifier, '
+        'not the Gaia DR3 source_id: the same star has different source_id '
+        'values in gaia_dr3 and gaia_dr4.'
+    ),
     'des_y6_gold': (
         'The DES Y6 Gold COADD_OBJECT_ID: the unique identifier of the coadd '
         'object in the DES Y6 Gold catalog, served as a decimal string.'
@@ -168,6 +174,10 @@ _POSITION_NOTES = {
     'gaia_dr3': (
         'gaia_dr3 positions are at the reference epoch in the ref_epoch payload '
         'column (J2016.0 for Gaia DR3).'
+    ),
+    'gaia_dr4': (
+        'gaia_dr4 positions are at the reference epoch in the ref_epoch payload '
+        'column (J2017.5 for Gaia DR4).'
     ),
     'skymapper_dr4': (
         'skymapper_dr4 coordinate columns carry a J2000 suffix (raj2000, '

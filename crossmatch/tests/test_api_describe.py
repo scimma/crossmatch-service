@@ -21,11 +21,13 @@ from django.core.exceptions import ImproperlyConfigured
 from django.test import override_settings
 from django.urls import reverse
 
+from api import discovery
 from api.contract import CODE_DESCRIPTIONS
 from api.filters import GENERIC_FILTERS, RESPONSE_MODES, filter_fields
 from api.service import DEFAULT_DETAIL, DETAIL_LEVELS
 from core import provenance
 from project.settings import _validate_footprint_moc_orders
+from tests.gaia_dr4 import catalogs_with_gaia_dr4
 
 DESCRIBE = '/api/describe'
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -322,3 +324,34 @@ def test_only_nearest_catalogs_report_nearest_source_per_catalog(client):
     with override_settings(CROSSMATCH_CATALOGS=nearest):
         body = client.get(DESCRIBE).json()
     assert body['crossmatch']['nearest_source_per_catalog'] is True
+
+
+# --- Gaia DR4 -----------------------------------------------------------------
+
+
+def test_gaia_dr4_is_described_with_its_own_identifier_and_epoch(client, openapi_validate):
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_gaia_dr4()):
+        resp = client.get(DESCRIBE)
+        conventions = discovery.position_conventions()
+
+    assert resp.status_code == 200
+    body = resp.json()
+    names = [c['name'] for c in body['catalogs']]
+    assert names[names.index('gaia_dr3') + 1] == 'gaia_dr4'
+    dr4 = _catalog(body, 'gaia_dr4')
+    assert dr4['release'] == 'Gaia DR4'
+    meaning = dr4['catalog_source_id']['description']
+    assert 'Gaia DR4 source_id' in meaning
+    assert 'not' in meaning and 'Gaia DR3' in meaning
+    assert dr4['coverage_map']['footprint_moc_order'] == 8
+    assert dr4['coverage_map']['resolution_arcmin'] == pytest.approx(13.7, abs=0.1)
+    assert 'J2017.5 for Gaia DR4' in conventions
+    assert 'J2016.0 for Gaia DR3' in conventions
+    openapi_validate('describe_service', 200, body)
+
+
+def test_gaia_dr4_absent_from_describe_by_default(client):
+    body = client.get(DESCRIBE).json()
+
+    assert 'gaia_dr4' not in [c['name'] for c in body['catalogs']]
+    assert 'gaia_dr4' not in discovery.position_conventions()
