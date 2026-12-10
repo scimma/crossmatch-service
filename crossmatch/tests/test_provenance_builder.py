@@ -363,3 +363,20 @@ def test_switching_a_catalog_to_all_mode_changes_the_provenance_content_hash():
     with override_settings(CROSSMATCH_CATALOGS=every):
         _, all_hash = _provenance_content()
     assert all_hash != nearest_hash
+
+
+def test_gaia_dr4_release_is_recorded_after_gaia_dr3_when_in_service():
+    from tests.gaia_dr4 import catalogs_with_gaia_dr4
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_gaia_dr4()):
+        entries = provenance.catalog_releases()
+
+    names = [e['name'] for e in entries]
+    assert names[names.index('gaia_dr3') + 1] == 'gaia_dr4'
+    assert entries[names.index('gaia_dr4')] == {
+        'name': 'gaia_dr4', 'release': 'Gaia DR4', 'match_mode': 'nearest',
+    }
+
+
+def test_gaia_dr4_is_not_recorded_by_default():
+    assert 'gaia_dr4' not in [e['name'] for e in provenance.catalog_releases()]

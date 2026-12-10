@@ -355,3 +355,20 @@ def test_catalogs_page_shows_sources_kept_and_credit(client):
     assert 'Euclid credit line.' in body
     assert 'href="https://example.org/euclid"' in body
     assert body.count('Credit</th>') == 1
+
+
+def test_catalogs_page_shows_gaia_dr4_when_in_service(client):
+    from tests.gaia_dr4 import catalogs_with_gaia_dr4
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_gaia_dr4()):
+        body = client.get(reverse('web:catalogs')).content.decode()
+
+    assert 'gaia_dr4' in body
+    for column in ('phot_variable_best_class', 'unreliable_astrometry', 'parallax_over_error'):
+        assert column in body, column
+
+
+def test_catalogs_page_omits_gaia_dr4_by_default(client):
+    body = client.get(reverse('web:catalogs')).content.decode()
+
+    assert 'gaia_dr4' not in body
