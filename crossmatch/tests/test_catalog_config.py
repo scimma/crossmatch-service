@@ -168,6 +168,7 @@ def test_probe_interval_and_long_failed_threshold_defaults():
     assert settings.CROSSMATCH_CATALOG_LONG_FAILED_SECONDS == 86400
 
 
+
 # --- Gaia DR4 ----------------------------------------------------------------------
 
 GAIA_DR4_SLAC = "http://slac.data.lsdb.io:10942/lsdb/gaia_dr4"
@@ -175,16 +176,34 @@ GAIA_DR4_UW = "https://data.lsdb.io/hats/gaia_dr4"
 # The Gaia DR3 payload columns that Gaia DR4 still has (all but
 # astrometric_excess_noise_sig), plus DR4's variability and reliability columns.
 GAIA_DR4_EXPECTED_COLUMNS = {
-    "phot_g_mean_mag", "phot_bp_mean_mag", "phot_rp_mean_mag",
-    "phot_g_mean_flux_over_error", "phot_bp_mean_flux_over_error",
+    "phot_g_mean_mag",
+    "phot_bp_mean_mag",
+    "phot_rp_mean_mag",
+    "phot_g_mean_flux_over_error",
+    "phot_bp_mean_flux_over_error",
     "phot_rp_mean_flux_over_error",
-    "ra", "dec", "ra_error", "dec_error", "parallax", "parallax_error",
-    "parallax_over_error", "pmra", "pmra_error", "pmdec", "pmdec_error", "ref_epoch",
-    "classprob_dsc_combmod_star", "classprob_dsc_combmod_galaxy",
+    "ra",
+    "dec",
+    "ra_error",
+    "dec_error",
+    "parallax",
+    "parallax_error",
+    "parallax_over_error",
+    "pmra",
+    "pmra_error",
+    "pmdec",
+    "pmdec_error",
+    "ref_epoch",
+    "classprob_dsc_combmod_star",
+    "classprob_dsc_combmod_galaxy",
     "classprob_dsc_combmod_quasar",
-    "ruwe", "astrometric_excess_noise",
-    "phot_variable_flag", "phot_variable_best_class", "phot_variable_score",
-    "unreliable_astrometry", "unreliable_g_photometry",
+    "ruwe",
+    "astrometric_excess_noise",
+    "phot_variable_flag",
+    "phot_variable_best_class",
+    "phot_variable_score",
+    "unreliable_astrometry",
+    "unreliable_g_photometry",
 }
 
 
@@ -200,8 +219,11 @@ def _gaia_dr4_settings(env: dict) -> subprocess.CompletedProcess:
     )
     base = {k: v for k, v in os.environ.items() if not k.startswith("GAIA_DR4_")}
     return subprocess.run(
-        [sys.executable, "-c", code], cwd=APP_ROOT,
-        env={**base, **env}, capture_output=True, text=True,
+        [sys.executable, "-c", code],
+        cwd=APP_ROOT,
+        env={**base, **env},
+        capture_output=True,
+        text=True,
     )
 
 
@@ -227,7 +249,9 @@ def test_gaia_dr4_switched_on_follows_gaia_dr3():
     assert dr4["release"] == "Gaia DR4"
     assert dr4["footprint_moc_order"] == 8
     assert (dr4["source_id_column"], dr4["ra_column"], dr4["dec_column"]) == (
-        "source_id", "ra", "dec",
+        "source_id",
+        "ra",
+        "dec",
     )
     assert dr4["match_mode"] == "nearest"
     assert not dr4["skip_point_map"]
@@ -241,7 +265,8 @@ def test_gaia_dr4_reads_slac_first_then_uw_by_default():
 
 def test_gaia_dr4_url_can_be_overridden_with_a_single_copy():
     dr4 = next(
-        c for c in _dr4_on({"GAIA_DR4_HATS_URL": GAIA_DR4_UW})
+        c
+        for c in _dr4_on({"GAIA_DR4_HATS_URL": GAIA_DR4_UW})
         if c["name"] == "gaia_dr4"
     )
     assert dr4["hats_urls"] == [GAIA_DR4_UW]
@@ -279,10 +304,16 @@ def test_unparseable_gaia_dr4_switch_is_refused():
 def test_euclid_switches_still_default_to_on():
     base = {k: v for k, v in os.environ.items() if not k.startswith("EUCLID_DR1_MER_")}
     result = subprocess.run(
-        [sys.executable, "-c",
-         "import json, project.settings as s; "
-         "print(json.dumps([c['name'] for c in s.CROSSMATCH_CATALOGS]))"],
-        cwd=APP_ROOT, env=base, capture_output=True, text=True,
+        [
+            sys.executable,
+            "-c",
+            "import json, project.settings as s; "
+            "print(json.dumps([c['name'] for c in s.CROSSMATCH_CATALOGS]))",
+        ],
+        cwd=APP_ROOT,
+        env=base,
+        capture_output=True,
+        text=True,
     )
     assert result.returncode == 0, result.stderr
     names = json.loads(result.stdout)
