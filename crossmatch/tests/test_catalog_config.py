@@ -422,7 +422,10 @@ def test_roman_rapid_rally_payload_is_summary_and_mean_fluxes_without_light_curv
 
 def test_roman_rapid_rally_filters_on_detection_count_and_photo_z():
     roman = _roman(_roman_on())
-    assert roman["filter_columns"] == {"nDiaSources": "count", "photoZ": "dimensionless"}
+    assert roman["filter_columns"] == {
+        "nDiaSources": "count",
+        "photoZ": "dimensionless",
+    }
     assert not roman["derived_filter_columns"]
     assert roman["key_columns"] == [
         "nDiaSources",

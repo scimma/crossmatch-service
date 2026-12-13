@@ -19,14 +19,14 @@ APP_ROOT = Path(__file__).resolve().parent.parent
 
 @functools.cache
 def _catalogs_json(prefix: str) -> str:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(f'{prefix}_')}
-    env[f'{prefix}_ENABLED'] = 'true'
+    env = {k: v for k, v in os.environ.items() if not k.startswith(f"{prefix}_")}
+    env[f"{prefix}_ENABLED"] = "true"
     result = subprocess.run(
         [
             sys.executable,
-            '-c',
-            'import json, project.settings as s; '
-            'print(json.dumps(s.CROSSMATCH_CATALOGS))',
+            "-c",
+            "import json, project.settings as s; "
+            "print(json.dumps(s.CROSSMATCH_CATALOGS))",
         ],
         cwd=APP_ROOT,
         env=env,

@@ -9,4 +9,4 @@ def catalogs_with_roman_rapid_rally() -> list[dict]:
     Returns:
         The configured catalog entries, Roman RAPID Rally included.
     """
-    return catalogs_switched_on('ROMAN_RAPID_RALLY')
+    return catalogs_switched_on("ROMAN_RAPID_RALLY")

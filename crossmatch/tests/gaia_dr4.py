@@ -9,4 +9,4 @@ def catalogs_with_gaia_dr4() -> list[dict]:
     Returns:
         The configured catalog entries, Gaia DR4 included.
     """
-    return catalogs_switched_on('GAIA_DR4')
+    return catalogs_switched_on("GAIA_DR4")
