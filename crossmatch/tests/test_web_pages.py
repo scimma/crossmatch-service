@@ -372,3 +372,21 @@ def test_catalogs_page_omits_gaia_dr4_by_default(client):
     body = client.get(reverse('web:catalogs')).content.decode()
 
     assert 'gaia_dr4' not in body
+
+
+def test_catalogs_page_shows_roman_when_in_service(client):
+    from tests.roman_rapid_rally import catalogs_with_roman_rapid_rally
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_roman_rapid_rally()):
+        body = client.get(reverse('web:catalogs')).content.decode()
+
+    assert 'roman_rapid_rally' in body
+    for column in ('ndiasources', 'photoz', 'f146psffluxmean'):
+        assert column in body, column
+    assert 'Nancy Grace Roman Space Telescope' in body
+
+
+def test_catalogs_page_omits_roman_by_default(client):
+    body = client.get(reverse('web:catalogs')).content.decode()
+
+    assert 'roman_rapid_rally' not in body

@@ -660,3 +660,96 @@ def test_filters_on_both_gaia_releases_span_catalogs(client):
 
     assert resp.status_code == 400
     assert resp.json()['code'] == ErrorCode.FILTERS_SPAN_CATALOGS
+
+
+# --- Roman RAPID Rally ---
+
+# A stored Roman match payload as the crossmatch builds it: Roman's columns with
+# their published (lowercased) keys.
+ROMAN_BANDS = ('f062', 'f087', 'f106', 'f129', 'f146', 'f158', 'f184', 'f213')
+
+
+def roman_payload(n_dia_sources=1, photo_z=0.5):
+    payload = {
+        'ra': 150.1, 'dec': 2.2, 'dataset': 'cosmos',
+        'ndiasources': n_dia_sources, 'nalerts': n_dia_sources,
+        'firstdiasourcemjd': 61324.7, 'lastdiasourcemjd': 61324.9,
+        'photoz': photo_z, 'photozerr': 0.1,
+    }
+    for band in ROMAN_BANDS:
+        payload[f'{band}psffluxmean'] = 12.5
+        payload[f'{band}psffluxmeanerr'] = 0.5
+    return payload
+
+
+def _with_roman():
+    from django.test import override_settings
+
+    from tests.roman_rapid_rally import catalogs_with_roman_rapid_rally
+
+    return override_settings(CROSSMATCH_CATALOGS=catalogs_with_roman_rapid_rally())
+
+
+def test_roman_filters_are_offered_when_it_is_in_service():
+    with _with_roman():
+        names = {p.name for p in filter_parameters()}
+    for name in (
+        'roman_rapid_rally.ndiasources_min', 'roman_rapid_rally.ndiasources_max',
+        'roman_rapid_rally.photoz_min', 'roman_rapid_rally.photoz_max',
+    ):
+        assert name in names, name
+
+
+def test_no_roman_filter_by_default():
+    assert not [
+        p.name for p in filter_parameters() if p.name.startswith('roman_rapid_rally.')
+    ]
+
+
+@pytest.mark.django_db
+def test_roman_detection_count_filter_drops_single_detection_matches(client):
+    repeated = matched(catalog='roman_rapid_rally', payload=roman_payload(3))
+    single = matched(catalog='roman_rapid_rally', payload=roman_payload(1), ra=181.0)
+    body = {
+        'inputs': [_id(repeated), _id(single)],
+        'filters': {'roman_rapid_rally.ndiasources_min': 2},
+    }
+
+    with _with_roman():
+        resp = _post(client, body)
+
+    assert resp.status_code == 200
+    assert [r['qualifies'] for r in results_of(resp)] == [True, False]
+
+
+@pytest.mark.django_db
+def test_roman_photo_z_filter(client):
+    near = matched(catalog='roman_rapid_rally', payload=roman_payload(photo_z=0.3))
+    far = matched(catalog='roman_rapid_rally', payload=roman_payload(photo_z=1.4), ra=181.0)
+    body = {
+        'inputs': [_id(near), _id(far)],
+        'filters': {'roman_rapid_rally.photoz_max': 1.0},
+    }
+
+    with _with_roman():
+        resp = _post(client, body)
+
+    assert resp.status_code == 200
+    assert [r['qualifies'] for r in results_of(resp)] == [True, False]
+
+
+@pytest.mark.django_db
+def test_roman_match_reads_back_with_its_summary_and_no_light_curve(client, openapi_validate):
+    stored = roman_payload(2)
+    alert = matched(catalog='roman_rapid_rally', payload=stored)
+
+    with _with_roman():
+        resp = _post(client, {'inputs': [_id(alert)], 'detail': 'full'})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    openapi_validate('lookup_objects', 200, body)
+    match = body['results'][0]['objects'][0]['matches'][0]
+    assert match['catalog_name'] == 'roman_rapid_rally'
+    assert match['catalog_payload'] == stored
+    assert not [k for k, v in match['catalog_payload'].items() if isinstance(v, (list, dict))]

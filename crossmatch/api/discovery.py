@@ -124,6 +124,16 @@ _SOURCE_ID_MEANINGS = {
         'same galaxy can also appear in euclid_dr1_mer_deep under a different '
         'object_id.'
     ),
+    'roman_rapid_rally': (
+        "The Roman RAPID diaObjectId: Roman's identifier for a difference-imaging "
+        "transient object, a 64-bit integer served as a decimal string, unrelated "
+        "to Rubin's diaObjectId. The catalog is preliminary and unvetted Roman "
+        'Rally output: it covers only the Roman Rally fields (for Rubin, the '
+        'COSMOS and Euclid Deep Field South deep drilling fields), and it may be '
+        'rebuilt upstream, so a stored diaObjectId can stop existing at RAPID. '
+        'RAPID often splits one source into several diaObjects, most with a '
+        'single detection; only the nearest is kept, so check its ndiasources.'
+    ),
 }
 
 #: Which catalog sources the crossmatch keeps, by each catalog's match_mode

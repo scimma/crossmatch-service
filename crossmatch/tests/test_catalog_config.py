@@ -318,3 +318,126 @@ def test_euclid_switches_still_default_to_on():
     assert result.returncode == 0, result.stderr
     names = json.loads(result.stdout)
     assert {"euclid_dr1_mer_deep", "euclid_dr1_mer_wide"} <= set(names)
+
+
+# --- Roman RAPID Rally -------------------------------------------------------------
+
+ROMAN_SLAC = "http://slac.data.lsdb.io:10942/lsdb/roman/roman_rapid_rally_dia_object"
+ROMAN_UW = "https://data.lsdb.io/hats/roman_rapid_rally_dia_object"
+ROMAN_FILTERS = ("F062", "F087", "F106", "F129", "F146", "F158", "F184", "F213")
+# Roman's per-object summary, photo-z, and the mean PSF flux and its error in each
+# of the eight WFI filters. No nested light curve (diaSource / diaForcedSource).
+ROMAN_EXPECTED_COLUMNS = {
+    "ra",
+    "dec",
+    "dataset",
+    "nDiaSources",
+    "nAlerts",
+    "firstDiaSourceMjd",
+    "lastDiaSourceMjd",
+    "photoZ",
+    "photoZErr",
+    *(f"{band}PsfFluxMean" for band in ROMAN_FILTERS),
+    *(f"{band}PsfFluxMeanErr" for band in ROMAN_FILTERS),
+}
+
+
+def _roman_settings(env: dict) -> subprocess.CompletedProcess:
+    """Import settings with ``env`` applied and ROMAN_RAPID_RALLY_* otherwise unset."""
+    code = (
+        "import json, project.settings as s; "
+        "print(json.dumps([{k: c.get(k) for k in ('name', 'release', 'hats_url', "
+        "'hats_urls', 'footprint_moc_order', 'source_id_column', 'ra_column', "
+        "'dec_column', 'match_mode', 'max_matches', 'payload_columns', "
+        "'key_columns', 'filter_columns', 'derived_filter_columns', "
+        "'skip_point_map', 'credit')} for c in s.CROSSMATCH_CATALOGS]))"
+    )
+    base = {
+        k: v for k, v in os.environ.items() if not k.startswith("ROMAN_RAPID_RALLY_")
+    }
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=APP_ROOT,
+        env={**base, **env},
+        capture_output=True,
+        text=True,
+    )
+
+
+def _roman_on(extra: dict | None = None) -> list[dict]:
+    result = _roman_settings({"ROMAN_RAPID_RALLY_ENABLED": "true", **(extra or {})})
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def _roman(catalogs: list[dict]) -> dict:
+    return next(c for c in catalogs if c["name"] == "roman_rapid_rally")
+
+
+def test_roman_rapid_rally_is_off_by_default():
+    off = _roman_settings({})
+    assert off.returncode == 0, off.stderr
+    names_off = [c["name"] for c in json.loads(off.stdout)]
+    assert "roman_rapid_rally" not in names_off
+    names_on = [c["name"] for c in _roman_on()]
+    # Switching it on adds exactly this catalog and changes nothing else.
+    assert names_on == names_off + ["roman_rapid_rally"]
+
+
+def test_roman_rapid_rally_switched_on_is_last_and_nearest_only():
+    roman = _roman(_roman_on())
+    assert roman["release"] == "Roman RAPID Rally (preliminary)"
+    assert roman["footprint_moc_order"] == 11
+    assert (roman["source_id_column"], roman["ra_column"], roman["dec_column"]) == (
+        "diaObjectId",
+        "ra",
+        "dec",
+    )
+    assert roman["match_mode"] == "nearest"
+    assert roman["max_matches"] is None
+    assert not roman["skip_point_map"]
+    assert roman["credit"]["text"]
+
+
+def test_roman_rapid_rally_reads_slac_first_then_uw_by_default():
+    roman = _roman(_roman_on())
+    assert roman["hats_urls"] == [ROMAN_SLAC, ROMAN_UW]
+    assert roman["hats_url"] == ROMAN_SLAC
+
+
+def test_roman_rapid_rally_url_can_be_overridden_with_a_single_copy():
+    roman = _roman(_roman_on({"ROMAN_RAPID_RALLY_HATS_URL": ROMAN_UW}))
+    assert roman["hats_urls"] == [ROMAN_UW]
+
+
+def test_roman_rapid_rally_payload_is_summary_and_mean_fluxes_without_light_curve():
+    payload = _roman(_roman_on())["payload_columns"]
+    assert set(payload) == ROMAN_EXPECTED_COLUMNS
+    assert len(payload) == len(set(payload)) == 25
+    assert not {"diaSource", "diaForcedSource"} & set(payload)
+    assert not [c for c in payload if "." in c]
+    assert "diaObjectId" not in payload
+    assert not set(payload) & _ALERT_COLUMNS
+
+
+def test_roman_rapid_rally_filters_on_detection_count_and_photo_z():
+    roman = _roman(_roman_on())
+    assert roman["filter_columns"] == {
+        "nDiaSources": "count",
+        "photoZ": "dimensionless",
+    }
+    assert not roman["derived_filter_columns"]
+    assert roman["key_columns"] == [
+        "nDiaSources",
+        "firstDiaSourceMjd",
+        "lastDiaSourceMjd",
+        "dataset",
+        "photoZ",
+    ]
+
+
+def test_unparseable_roman_rapid_rally_switch_is_refused():
+    result = _roman_settings({"ROMAN_RAPID_RALLY_ENABLED": "maybe"})
+    assert result.returncode != 0
+    assert "ImproperlyConfigured" in result.stderr
+    assert "ROMAN_RAPID_RALLY_ENABLED" in result.stderr
