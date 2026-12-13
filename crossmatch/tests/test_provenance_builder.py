@@ -398,4 +398,3 @@ def test_roman_release_is_recorded_last_when_in_service():
 
 def test_roman_is_not_recorded_by_default():
     assert 'roman_rapid_rally' not in [e['name'] for e in provenance.catalog_releases()]
-

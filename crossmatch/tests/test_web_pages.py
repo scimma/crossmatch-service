@@ -390,4 +390,3 @@ def test_catalogs_page_omits_roman_by_default(client):
     body = client.get(reverse('web:catalogs')).content.decode()
 
     assert 'roman_rapid_rally' not in body
-

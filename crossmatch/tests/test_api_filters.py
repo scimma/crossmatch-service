@@ -753,4 +753,3 @@ def test_roman_match_reads_back_with_its_summary_and_no_light_curve(client, open
     assert match['catalog_name'] == 'roman_rapid_rally'
     assert match['catalog_payload'] == stored
     assert not [k for k, v in match['catalog_payload'].items() if isinstance(v, (list, dict))]
-

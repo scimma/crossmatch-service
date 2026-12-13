@@ -557,4 +557,3 @@ def test_chat_text_omits_roman_by_default():
 
     assert 'Roman' not in catalog_names_text()
     assert 'roman_rapid_rally' not in _summary_description()
-
