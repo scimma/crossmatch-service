@@ -80,8 +80,9 @@ def catalog_names_text() -> str:
 
     Read from settings at call time, so a catalog a cluster switches off is
     not named. Names the catalogs that keep every source within the radius
-    (match_mode 'all') as able to list several sources per object, and, when
-    both Euclid catalogs are in service, that a galaxy can appear in both.
+    (match_mode 'all') as able to list several sources per object, when both
+    Euclid catalogs are in service that a galaxy can appear in both, and when
+    Roman RAPID Rally is in service that it is preliminary.
 
     Returns:
         For example ``'Gaia DR3, DES Y6 Gold and SkyMapper DR4'``.
@@ -104,6 +105,12 @@ def catalog_names_text() -> str:
         notes.append(
             'the same galaxy can appear in both Euclid catalogs under '
             'different object_ids'
+        )
+    if 'roman_rapid_rally' in names:
+        notes.append(
+            'Roman RAPID Rally is preliminary and unvetted, covers only the Roman '
+            'Rally fields, may be rebuilt upstream, and lists only the nearest '
+            'Roman transient, which may be a single-detection fragment'
         )
     if notes:
         text += f" ({'; '.join(notes)})"

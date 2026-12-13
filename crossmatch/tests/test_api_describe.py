@@ -28,6 +28,7 @@ from api.service import DEFAULT_DETAIL, DETAIL_LEVELS
 from core import provenance
 from project.settings import _validate_footprint_moc_orders
 from tests.gaia_dr4 import catalogs_with_gaia_dr4
+from tests.roman_rapid_rally import catalogs_with_roman_rapid_rally
 
 DESCRIBE = '/api/describe'
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -356,3 +357,35 @@ def test_gaia_dr4_absent_from_describe_by_default(client):
 
     assert 'gaia_dr4' not in [c['name'] for c in body['catalogs']]
     assert 'gaia_dr4' not in discovery.position_conventions()
+
+
+# --- Roman RAPID Rally --------------------------------------------------------
+
+
+def test_roman_rapid_rally_is_described_with_its_caveats(client, openapi_validate):
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_roman_rapid_rally()):
+        resp = client.get(DESCRIBE)
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body['catalogs'][-1]['name'] == 'roman_rapid_rally'
+    roman = _catalog(body, 'roman_rapid_rally')
+    assert roman['release'] == 'Roman RAPID Rally (preliminary)'
+    assert roman['match_mode'] == 'nearest'
+    assert roman['catalog_source_id']['column'] == 'diaObjectId'
+    assert {f['name'] for f in roman['filterable_fields']} >= {'ndiasources', 'photoz'}
+    meaning = roman['catalog_source_id']['description']
+    assert 'Roman RAPID diaObjectId' in meaning
+    assert "unrelated to Rubin's diaObjectId" in meaning
+    assert 'preliminary and unvetted' in meaning
+    assert 'Roman Rally fields' in meaning
+    assert 'rebuilt' in meaning
+    assert 'single detection' in meaning
+    assert roman['coverage_map']['footprint_moc_order'] == 11
+    openapi_validate('describe_service', 200, body)
+
+
+def test_roman_rapid_rally_absent_from_describe_by_default(client):
+    body = client.get(DESCRIBE).json()
+
+    assert 'roman_rapid_rally' not in [c['name'] for c in body['catalogs']]

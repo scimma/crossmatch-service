@@ -530,3 +530,31 @@ def test_chat_text_omits_gaia_dr4_by_default():
 
     assert 'Gaia DR4' not in catalog_names_text()
     assert 'gaia_dr4' not in _summary_description()
+
+
+def test_chat_text_names_roman_with_its_caveats_when_in_service():
+    from chat_mcp.tools import _summary_description, catalog_names_text
+    from tests.roman_rapid_rally import catalogs_with_roman_rapid_rally
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_roman_rapid_rally()):
+        names = catalog_names_text()
+        summary = _summary_description()
+
+    assert 'Roman RAPID Rally (preliminary)' in names
+    for phrase in (
+        'preliminary and unvetted',
+        'covers only the Roman Rally fields',
+        'may be rebuilt upstream',
+        'only the nearest Roman transient',
+        'single-detection fragment',
+    ):
+        assert phrase in names, phrase
+    assert 'Roman RAPID Rally (preliminary) is roman_rapid_rally' in summary
+
+
+def test_chat_text_omits_roman_by_default():
+    from chat_mcp.tools import _summary_description, catalog_names_text
+
+    assert 'Roman' not in catalog_names_text()
+    assert 'roman_rapid_rally' not in _summary_description()
+
