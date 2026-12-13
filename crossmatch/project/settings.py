@@ -33,6 +33,13 @@ GAIA_DR4_HATS_URL = os.getenv(
     'GAIA_DR4_HATS_URL',
     'http://slac.data.lsdb.io:10942/lsdb/gaia_dr4,https://data.lsdb.io/hats/gaia_dr4',
 )
+# Roman RAPID difference-imaging transients for the Roman Rally fields (one row per
+# diaObject). data.lsdb.io serves it from SLAC and from UW; SLAC is read first.
+ROMAN_RAPID_RALLY_HATS_URL = os.getenv(
+    'ROMAN_RAPID_RALLY_HATS_URL',
+    'http://slac.data.lsdb.io:10942/lsdb/roman/roman_rapid_rally_dia_object,'
+    'https://data.lsdb.io/hats/roman_rapid_rally_dia_object',
+)
 # Euclid DR1 MER object catalogues, HATS collections published by IRSA.
 EUCLID_DR1_MER_DEEP_HATS_URL = os.getenv(
     'EUCLID_DR1_MER_DEEP_HATS_URL',
@@ -52,6 +59,9 @@ DELVE_RELEASE = os.getenv('DELVE_RELEASE', 'DELVE DR3 Gold')
 SKYMAPPER_RELEASE = os.getenv('SKYMAPPER_RELEASE', 'SkyMapper DR4')
 EUCLID_DR1_MER_DEEP_RELEASE = os.getenv('EUCLID_DR1_MER_DEEP_RELEASE', 'Euclid DR1 MER Deep')
 EUCLID_DR1_MER_WIDE_RELEASE = os.getenv('EUCLID_DR1_MER_WIDE_RELEASE', 'Euclid DR1 MER Wide')
+ROMAN_RAPID_RALLY_RELEASE = os.getenv(
+    'ROMAN_RAPID_RALLY_RELEASE', 'Roman RAPID Rally (preliminary)'
+)
 
 
 def _env_enabled(name, default=True):
@@ -88,6 +98,9 @@ EUCLID_DR1_MER_WIDE_ENABLED = _env_enabled('EUCLID_DR1_MER_WIDE_ENABLED')
 # Gaia DR4 is off unless a cluster turns it on, so a new image never starts
 # publishing it on a cluster that has not opted in.
 GAIA_DR4_ENABLED = _env_enabled('GAIA_DR4_ENABLED', default=False)
+# The Roman RAPID Rally output is preliminary and unvetted, so it is off unless a
+# cluster turns it on.
+ROMAN_RAPID_RALLY_ENABLED = _env_enabled('ROMAN_RAPID_RALLY_ENABLED', default=False)
 
 
 def _env_moc_order(name, default):
@@ -135,6 +148,11 @@ EUCLID_DR1_MER_DEEP_FOOTPRINT_MOC_ORDER = _env_moc_order(
 )
 EUCLID_DR1_MER_WIDE_FOOTPRINT_MOC_ORDER = _env_moc_order(
     'EUCLID_DR1_MER_WIDE_FOOTPRINT_MOC_ORDER', 6
+)
+# The Roman Rally fields are a few square degrees each; the catalog's own coverage
+# map (its point map) is order 11, about 1.7 arcmin.
+ROMAN_RAPID_RALLY_FOOTPRINT_MOC_ORDER = _env_moc_order(
+    'ROMAN_RAPID_RALLY_FOOTPRINT_MOC_ORDER', 11
 )
 CROSSMATCH_RADIUS_ARCSEC = float(os.getenv('CROSSMATCH_RADIUS_ARCSEC', '1.0'))
 
@@ -426,6 +444,61 @@ for _enabled, _name, _url, _release, _order in (
         'key_columns': ['flux_vis_psf', 'point_like_prob', 'has_spectrum'],
         'filter_columns': {},
         'credit': dict(_EUCLID_CREDIT),
+    })
+
+# Roman RAPID Rally: Roman difference-imaging transients (RAPID diaObjects) in the
+# Roman Rally fields, of which only COSMOS and the Euclid Deep Field South overlap
+# Rubin. The output is preliminary and unvetted, and RAPID associates detections
+# within 0.055 arcsec, so one source is often split into several diaObjects, most
+# with a single detection. Only the nearest diaObject is kept, with no cut on its
+# detection count; nDiaSources is in the payload and filterable so a consumer can
+# make that cut. diaObjectId is Roman's identifier, unrelated to Rubin's. The
+# nested light curves (diaSource, diaForcedSource) are not carried.
+_ROMAN_FILTER_BANDS = ('F062', 'F087', 'F106', 'F129', 'F146', 'F158', 'F184', 'F213')
+if ROMAN_RAPID_RALLY_ENABLED:
+    CROSSMATCH_CATALOGS.append({
+        'name': 'roman_rapid_rally',
+        'hats_url': ROMAN_RAPID_RALLY_HATS_URL,
+        'release': ROMAN_RAPID_RALLY_RELEASE,
+        'footprint_moc_order': ROMAN_RAPID_RALLY_FOOTPRINT_MOC_ORDER,
+        'source_id_column': 'diaObjectId',
+        'ra_column': 'ra',
+        'dec_column': 'dec',
+        # Upstream-native case (Roman is camelCase); published keys are lowercased.
+        'payload_columns': [
+            # location and which Roman survey dataset the object comes from
+            'ra', 'dec', 'dataset',
+            # detections: counts and first/last detection time (MJD)
+            'nDiaSources', 'nAlerts', 'firstDiaSourceMjd', 'lastDiaSourceMjd',
+            # photometric redshift
+            'photoZ', 'photoZErr',
+            # mean PSF flux and its error in each WFI filter
+            *(
+                column
+                for band in _ROMAN_FILTER_BANDS
+                for column in (f'{band}PsfFluxMean', f'{band}PsfFluxMeanErr')
+            ),
+        ],
+        # Key values for the chat connector (see gaia_dr3).
+        'key_columns': [
+            'nDiaSources', 'firstDiaSourceMjd', 'lastDiaSourceMjd', 'dataset', 'photoZ',
+        ],
+        # Filterable columns with units (see gaia_dr3).
+        'filter_columns': {
+            'nDiaSources': 'count',
+            'photoZ': 'dimensionless',
+        },
+        'credit': {
+            'text': (
+                'Based on observations made with the NASA Nancy Grace Roman Space '
+                'Telescope, processed by the RAPID pipeline (preliminary Roman Rally '
+                'output); HATS copy published by LSDB at data.lsdb.io.'
+            ),
+            'url': (
+                'https://data.lsdb.io/Roman/Rapid/'
+                'Rally_alerts,_diaObject_with_light_curves'
+            ),
+        },
     })
 
 
