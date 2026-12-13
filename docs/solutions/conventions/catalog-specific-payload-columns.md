@@ -64,6 +64,7 @@ For the per-catalog authoritative column lists (the source of truth for what col
 - `docs/references/delve_dr3_gold-columns.md`
 - `docs/references/skymapper_dr4-columns.md`
 - `docs/references/euclid_dr1_mer_deep-columns.md`, `docs/references/euclid_dr1_mer_wide-columns.md`
+- `docs/references/roman_rapid_rally-columns.md`
 
 For the depth on value-handling at the publish boundary, see `docs/solutions/design-patterns/coerce-numpy-pandas-scalars-to-json.md`.
 

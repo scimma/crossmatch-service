@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Added
+
+- Alerts can be crossmatched against Roman RAPID Rally (`roman_rapid_rally`): Roman's preliminary RAPID difference-imaging transients for the Roman Rally fields, of which the COSMOS and Euclid Deep Field South deep drilling fields overlap Rubin. It is off unless a cluster sets `ROMAN_RAPID_RALLY_ENABLED=true`, and it is read from data.lsdb.io's SLAC copy first and its UW copy second (`ROMAN_RAPID_RALLY_HATS_URL`). Each object keeps only the nearest Roman diaObject, with its survey dataset, detection and alert counts, first and last detection MJD, photo-z, and the mean PSF flux and error in each of Roman's eight filters; the light curves are not carried. RAPID often splits one source into several single-detection diaObjects and the data is unvetted, so `roman_rapid_rally.ndiasources` and `roman_rapid_rally.photoz` are new filters, and `/api/describe` and the chat connector say the catalog is preliminary, covers only the Rally fields, may be rebuilt upstream, and may return a single-detection fragment.
+
 ## [0.22.0] - 2026-12-10
 
 ### Added

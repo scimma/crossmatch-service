@@ -188,6 +188,10 @@
   value: {{ .Values.crossmatch.gaia_dr4_hats_url | quote }}
 - name: GAIA_DR4_ENABLED
   value: {{ .Values.crossmatch.gaia_dr4_enabled | quote }}
+- name: ROMAN_RAPID_RALLY_HATS_URL
+  value: {{ .Values.crossmatch.roman_rapid_rally_hats_url | quote }}
+- name: ROMAN_RAPID_RALLY_ENABLED
+  value: {{ .Values.crossmatch.roman_rapid_rally_enabled | quote }}
 - name: CROSSMATCH_RADIUS_ARCSEC
   value: {{ .Values.crossmatch.radius_arcsec | quote }}
 - name: CROSSMATCH_BATCH_MAX_WAIT_SECONDS

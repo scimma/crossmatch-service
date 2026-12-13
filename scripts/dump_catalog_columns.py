@@ -58,6 +58,11 @@ CATALOGS: dict[str, str] = {
         "EUCLID_DR1_MER_WIDE_HATS_URL",
         "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey",
     ),
+    "roman_rapid_rally": os.environ.get(
+        "ROMAN_RAPID_RALLY_HATS_URL",
+        "http://slac.data.lsdb.io:10942/lsdb/roman/roman_rapid_rally_dia_object,"
+        "https://data.lsdb.io/hats/roman_rapid_rally_dia_object",
+    ),
 }
 # A URL env var may list several comma-separated copies of a catalog (see
 # settings.py); the copies are identical, so read the first.
@@ -73,6 +78,13 @@ NOTES: dict[str, list[str]] = {
     ]
     for name in ("euclid_dr1_mer_deep", "euclid_dr1_mer_wide")
 }
+NOTES["roman_rapid_rally"] = [
+    "Preliminary, unvetted RAPID output for the Roman Rally fields. `diaSource` "
+    "and `diaForcedSource` are nested light curves (one list per object) and are "
+    "not published; `diaObjectId` is Roman's identifier, unrelated to Rubin's.",
+    "`photoZ` is empty for every object in the 2026-12-11 build, and each "
+    "`<filter>PsfFluxMean` is set only where that filter observed the object.",
+]
 
 
 def _open_fs(url: str):
