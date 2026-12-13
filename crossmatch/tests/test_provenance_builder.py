@@ -380,3 +380,22 @@ def test_gaia_dr4_release_is_recorded_after_gaia_dr3_when_in_service():
 
 def test_gaia_dr4_is_not_recorded_by_default():
     assert 'gaia_dr4' not in [e['name'] for e in provenance.catalog_releases()]
+
+
+def test_roman_release_is_recorded_last_when_in_service():
+    from tests.roman_rapid_rally import catalogs_with_roman_rapid_rally
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_roman_rapid_rally()):
+        entries = provenance.catalog_releases()
+
+    # Only the name, release and matching mode are provenance; never the HATS URL.
+    assert entries[-1] == {
+        'name': 'roman_rapid_rally',
+        'release': 'Roman RAPID Rally (preliminary)',
+        'match_mode': 'nearest',
+    }
+
+
+def test_roman_is_not_recorded_by_default():
+    assert 'roman_rapid_rally' not in [e['name'] for e in provenance.catalog_releases()]
+
