@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-13
+
 ### Added
 
 - Alerts can be crossmatched against Roman RAPID Rally (`roman_rapid_rally`): Roman's preliminary RAPID difference-imaging transients for the Roman Rally fields, of which the COSMOS and Euclid Deep Field South deep drilling fields overlap Rubin. It is off unless a cluster sets `ROMAN_RAPID_RALLY_ENABLED=true`, and it is read from data.lsdb.io's SLAC copy first and its UW copy second (`ROMAN_RAPID_RALLY_HATS_URL`). Each object keeps only the nearest Roman diaObject, with its survey dataset, detection and alert counts, first and last detection MJD, photo-z, and the mean PSF flux and error in each of Roman's eight filters; the light curves are not carried. RAPID often splits one source into several single-detection diaObjects and the data is unvetted, so `roman_rapid_rally.ndiasources` and `roman_rapid_rally.photoz` are new filters, and `/api/describe` and the chat connector say the catalog is preliminary, covers only the Rally fields, may be rebuilt upstream, and may return a single-detection fragment.
@@ -338,7 +340,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/scimma/crossmatch-service/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/scimma/crossmatch-service/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/scimma/crossmatch-service/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/scimma/crossmatch-service/compare/v0.19.1...v0.20.0
