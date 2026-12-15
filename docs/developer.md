@@ -41,12 +41,17 @@ Launch the local deployment by navigating to the root directory of your repo clo
 docker compose -f docker/docker-compose.yaml up -d --build
 ```
 
-Two broker consumers are opt-in compose profiles, because each needs its own
+Three broker consumers are opt-in compose profiles, because each needs its own
 credentials. `--profile babamul` starts the Babamul consumer.
+`--profile fink` starts the Fink consumer, which needs `FINK_KAFKA_SERVER`,
+`FINK_GROUP_ID` and `FINK_USERNAME` from Fink's livestream registration (the
+group id is the login, so use exactly the one registered); `FINK_TOPIC` and
+`FINK_MAX_PARTITION_FETCH_BYTES` have working defaults (see
+`docker/.env.example`).
 `--profile pittgoogle` starts the Pitt-Google consumer, which needs a GCP key
 and creates a Pub/Sub subscription billed to that key's project. Set
-`BABAMUL_ENABLED=true` or `PITTGOOGLE_ENABLED=true` in `docker/.env` as well,
-so the web and celery services list that broker.
+`BABAMUL_ENABLED=true`, `FINK_ENABLED=true` or `PITTGOOGLE_ENABLED=true` in
+`docker/.env` as well, so the web and celery services list that broker.
 
 ## Testing
 

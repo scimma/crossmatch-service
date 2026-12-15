@@ -1,6 +1,6 @@
-# LSST Alert Matching Service Architecture (ANTARES + Lasair + Pitt-Google + Babamul brokers × HATS catalogs)
+# LSST Alert Matching Service Architecture (ANTARES + Lasair + Pitt-Google + Babamul + Fink brokers × HATS catalogs)
 
-This document defines a Python-based service architecture that receives Rubin/LSST alerts from the **ANTARES**, **Lasair**, **Pitt-Google**, and **Babamul** brokers, matches them against multiple HATS catalogs using **LSDB** (Gaia DR3, DES Y6 Gold, DELVE DR3 Gold, SkyMapper DR4, Euclid DR1 MER Deep, and Euclid DR1 MER Wide today — see §7.3 for the authoritative roster and asymmetry callout), and records results for eventual **feedback to LSST** (return mechanism TBD).
+This document defines a Python-based service architecture that receives Rubin/LSST alerts from the **ANTARES**, **Lasair**, **Pitt-Google**, **Babamul**, and **Fink** brokers, matches them against multiple HATS catalogs using **LSDB** (Gaia DR3, DES Y6 Gold, DELVE DR3 Gold, SkyMapper DR4, Euclid DR1 MER Deep, and Euclid DR1 MER Wide today — see §7.3 for the authoritative roster and asymmetry callout), and records results for eventual **feedback to LSST** (return mechanism TBD).
 
 It is an iteration of the original design, updated to:
 - Use **Celery** for work orchestration
@@ -13,7 +13,7 @@ It is an iteration of the original design, updated to:
 ## 1. Goals and Non-Goals
 
 ### Goals
-- Reliable ingestion of LSST alerts from **multiple brokers** (ANTARES + Lasair + Pitt-Google + Babamul) for stream resilience and richer science filtering.
+- Reliable ingestion of LSST alerts from **multiple brokers** (ANTARES + Lasair + Pitt-Google + Babamul + Fink) for stream resilience and richer science filtering.
 - Idempotent processing (safe to retry alert ingest, match jobs, and notifications).
 - Horizontal scalability: multiple workers consuming queued crossmatch work.
 - Separation of concerns: ingest vs. schedule ingest vs. match vs. notify.
@@ -39,8 +39,10 @@ live in the broker's own infrastructure; Pitt-Google's filter is a
 JavaScript Single Message Transform (SMT) User-Defined Function (UDF)
 that we attach to the Pub/Sub subscription in our own GCP project — also
 upstream of our subscriber, but configured by us rather than the broker.
-Babamul is the exception: its topics are split by class, not reliability,
-so our Babamul consumer applies the filter to each message it receives.
+Babamul and Fink are the exceptions: Babamul's topics are split by class, not
+reliability, and Fink's `remove_unlikely_transients` topic is not cut on our
+reliability threshold, so our Babamul and Fink consumers apply the filter to each
+message they receive.
 All filters apply the broker filter standard defined in §2.2.
 
 **A1. ANTARES Filter (runs in ANTARES infrastructure)**
@@ -122,6 +124,13 @@ Three independent ingest services consume from separate broker streams and write
 - Event time comes only from LSST prior detections (`prv_candidates`, JD) and the candidate midpoint; `jdstarthist`, forced photometry and `survey_matches` are never used.
 - Records the delivery in `alert_deliveries` (broker=`'babamul'`). Offsets are stored only after a final outcome (at-least-once).
 
+**B5. Fink Ingest Service** (enabled per cluster by `FINK_ENABLED`; off by default)
+- Consumes one Fink Rubin livestream topic (`FINK_TOPIC`, default `fink_remove_unlikely_transients_lsst`) over plain Kafka at `FINK_KAFKA_SERVER`. Fink authenticates a consumer by its group id (`FINK_GROUP_ID`), which is the Fink login, so there is no SASL; DEV and PROD use separate registrations. `FINK_MAX_PARTITION_FETCH_BYTES` (default 1 MiB) caps each fetch, because every message carries image cutouts.
+- Each message is one schemaless Avro record whose writer schema is JSON in the Kafka message key. The record carries the LSST alert layout: `diaSource` is the triggering detection and gives the diaObjectId, position and reliability.
+- **Applies the broker filter standard (§2.2) in the consumer**: an alert whose `diaSource.reliability` is missing, null, non-finite or below `MIN_DIASOURCE_RELIABILITY` is dropped.
+- Stores only the diaSource and the detection count (`diaObject.nDiaSources`, else previous detections plus one); Fink's cutouts, classifications and crossmatch are not stored.
+- Records the delivery in `alert_deliveries` (broker=`'fink'`). Offsets are stored only after a final outcome (at-least-once). The consumer exports its messages by outcome, bytes received and per-partition lag.
+
 **C. Crossmatch Workers (Celery workers; runs in our Kubernetes cluster; horizontally scaled)**
 - Consume batch crossmatch jobs from Celery.
 - Use LSDB to match alerts against all configured HATS catalogs via `lsdb.from_dataframe()` + `catalog.crossmatch()`. See §7.3 for the authoritative per-catalog roster.
@@ -148,12 +157,12 @@ Three independent ingest services consume from separate broker streams and write
 
 ### 2.2 Broker Filter Standard
 
-Every broker (ANTARES, Lasair, Pitt-Google, Babamul) is held to the same
+Every broker (ANTARES, Lasair, Pitt-Google, Babamul, Fink) is held to the same
 filter rule, so alerts that fail are never ingested. ANTARES and Lasair
 filters run in the broker's own infrastructure; Pitt-Google's filter is a
 JavaScript Single Message Transform (SMT) User-Defined Function (UDF) that
-we attach to the Pub/Sub subscription in our own GCP project; Babamul's is
-applied by our consumer to each message. The rule is:
+we attach to the Pub/Sub subscription in our own GCP project; Babamul's and
+Fink's are applied by our consumers to each message. The rule is:
 
 > **The latest diaSource associated with the diaObject must have
 > `reliability >= 0.6`.**
@@ -176,6 +185,7 @@ Each broker exposes the field under its own alias:
 | Lasair        | `objects.latestR` (alias for the latest-diaSource value) |
 | Pitt-Google   | `data.diaSource.reliability` in the SMT UDF JS, where `data` is the JSON-parsed message payload (the alert's primary `diaSource` is by construction the latest detection in the LSST alert envelope) |
 | Babamul       | `candidate.reliability`, checked by our consumer (`candidate` is the alert's triggering diaSource) |
+| Fink          | `diaSource.reliability`, checked by our consumer (`diaSource` is the alert's triggering detection) |
 
 Alerts whose latest diaSource has missing or null `reliability` fail the
 predicate and are dropped, consistent with the standard.
@@ -190,8 +200,9 @@ behaviour against real survey data.
 #### Configuration: `MIN_DIASOURCE_RELIABILITY`
 
 Broker clients implemented in **this codebase** (currently Pitt-Google in
-`crossmatch/brokers/pittgoogle/consumer.py` and Babamul in
-`crossmatch/brokers/babamul/consumer.py`; future broker clients
+`crossmatch/brokers/pittgoogle/consumer.py`, Babamul in
+`crossmatch/brokers/babamul/consumer.py` and Fink in
+`crossmatch/brokers/fink/consumer.py`; future broker clients
 should live under `crossmatch/brokers/<broker>/`) read the threshold
 from a single environment variable:
 
@@ -222,7 +233,7 @@ must be re-issued / re-created to use `>=` for consistency.
 
 1. LSST publishes alert packets → ANTARES receives.
 2. Our ANTARES filter selects a subset → ANTARES publishes to our subscription topic.
-3. **Any** ingest service (ANTARES, Lasair, Pitt-Google, or Babamul) receives the alert:
+3. **Any** ingest service (ANTARES, Lasair, Pitt-Google, Babamul, or Fink) receives the alert:
    - UPSERT into `alerts` keyed by `lsst_diaObject_diaObjectId` (`ON CONFLICT DO NOTHING`)
    - INSERT into `alert_deliveries` recording the broker name and broker-specific envelope (`ON CONFLICT DO NOTHING`)
    - If the UPSERT created a new `alerts` row → submit Celery task `crossmatch_alert(lsst_diaObject_diaObjectId)`

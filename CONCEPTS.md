@@ -54,8 +54,8 @@ The LSST real/bogus score for a detection: a 0-to-1 estimate of the probability 
 diaSource is a genuine astrophysical transient rather than an imaging artifact. A
 minimum-reliability filter is applied before delivery, so delivered Alerts carry a score
 above that floor: ANTARES and Lasair enforce it in their own broker-side filters, while
-the Pitt-Google subscription and the Babamul consumer enforce the service's own configured
-minimum. It is the ranking basis for "most likely transient" queries. The value
+the Pitt-Google subscription and the Babamul and Fink consumers enforce the service's own
+configured minimum. It is the ranking basis for "most likely transient" queries. The value
 is per-diaSource and, where the read model persists it, is captured once, from the
 object's first delivery: the delivering broker's score at that time (for Lasair, its
 latest detection's score).
@@ -85,9 +85,9 @@ check that a Broker has gone silent, count Deliveries rather than Alerts.
 
 ### Broker
 An upstream service that delivers the Vera C. Rubin Observatory alert stream — ANTARES,
-Lasair, Pitt-Google, and Babamul. Pitt-Google and Babamul are switched per cluster
-(`PITTGOOGLE_ENABLED`, `BABAMUL_ENABLED`). Only enabled Brokers are named as *current*
-Brokers: the Brokers page, the reliability cuts, the chat connector. A switched-off
+Lasair, Pitt-Google, Babamul, and Fink. Pitt-Google, Babamul, and Fink are switched per
+cluster (`PITTGOOGLE_ENABLED`, `BABAMUL_ENABLED`, `FINK_ENABLED`). Only enabled Brokers
+are named as *current* Brokers: the Brokers page, the reliability cuts, the chat connector. A switched-off
 Broker's past **Deliveries** still count in summaries and lookups.
 Each Broker has its own ingestion and normalization path that
 maps its wire format onto the common Alert shape.

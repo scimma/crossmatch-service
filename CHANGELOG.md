@@ -14,6 +14,12 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Added
+
+- Fink is a fourth Rubin broker, switched per cluster by `FINK_ENABLED` and off by default. Its consumer (`run_fink_ingest`) reads Fink's `remove_unlikely_transients` livestream topic (`FINK_TOPIC`, default `fink_remove_unlikely_transients_lsst`) over plain Kafka, with the server, group id and username from a `fink` secret, because Fink's group id is the login. The service applies its own reliability cut (`MIN_DIASOURCE_RELIABILITY`), so provenance records Fink's cut as service-enforced, and only the diaSource and the detection count are stored: Fink's cutouts, classifications and crossmatch are not. While the switch is on, the Brokers page, provenance, `/api/summary` and the chat connector name Fink, and the chat connector links to the object's Fink page (`FINK_OBJECT_URL_TEMPLATE`; empty means no link). The consumer exports its messages by outcome (`crossmatch_fink_messages_total`), bytes received (`crossmatch_fink_bytes_total`) and per-partition lag (`crossmatch_fink_consumer_lag_messages`), and its per-partition fetch size is a setting (`FINK_MAX_PARTITION_FETCH_BYTES`, default 1 MiB). In the chart, `fink_consumer.enabled` controls both the consumer and the switch; locally it is the `fink` compose profile. `docs/runbooks/fink-rollout.md` covers registration, the gitops changes, the DEV measurement night that must pass before PROD, and the PROD checks.
+- Every broker delivery now records the object's detection count where the broker supplies one (`alert_deliveries.detection_count`, migration `0015`), raised when the same broker re-delivers the object with a higher count. ANTARES, Pitt-Google, Babamul and Fink supply it; Lasair does not. Deliveries recorded before this release carry none.
+- `manage.py fink_overlap_report` reports, for objects first detected in a window (`--since`/`--until`; default the 24 hours ending one day ago), what share of the objects ANTARES, Lasair and Babamul delivered Fink also delivered, the same share for each broker's sole deliveries, and how many objects only Fink delivered. It is read-only.
+
 ## [0.24.0] - 2026-12-15
 
 ### Added
