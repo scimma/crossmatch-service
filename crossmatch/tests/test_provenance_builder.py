@@ -229,6 +229,7 @@ def test_supported_brokers_ignore_the_switches(pittgoogle, babamul):
             'lasair',
             'pittgoogle',
             'babamul',
+            'fink',
         ]
 
 
@@ -483,3 +484,93 @@ def test_roman_release_is_recorded_last_when_in_service():
 
 def test_roman_is_not_recorded_by_default():
     assert 'roman_rapid_rally' not in [e['name'] for e in provenance.catalog_releases()]
+
+
+def test_fink_is_off_by_default_but_supported():
+    assert settings.FINK_ENABLED is False
+    assert 'fink' not in provenance.enabled_broker_names()
+    assert 'fink' in provenance.supported_broker_names()
+
+
+@override_settings(FINK_ENABLED=False)
+def test_disabled_fink_is_not_in_reliability_cuts():
+    brokers = [c['broker'] for c in provenance.service_provenance()['reliability_cuts']]
+    assert 'fink' not in brokers
+
+
+@override_settings(
+    PITTGOOGLE_ENABLED=False,
+    BABAMUL_ENABLED=False,
+    FINK_ENABLED=True,
+    MIN_DIASOURCE_RELIABILITY=0.7,
+    **UNDECLARED,
+)
+def test_enabled_fink_is_reported_last_as_service_enforced():
+    assert provenance.enabled_broker_names() == ['antares', 'lasair', 'fink']
+    cuts = provenance.service_provenance()['reliability_cuts']
+    assert [c['broker'] for c in cuts] == ['antares', 'lasair', 'fink']
+    assert cuts[-1] == {
+        'broker': 'fink',
+        'min_reliability': 0.7,
+        'enforced_by': CutEnforcedBy.SERVICE.value,
+        'status': CutStatus.SERVICE_SETTING.value,
+        'as_of': None,
+    }
+
+
+def test_enabling_fink_changes_the_provenance_content_hash():
+    from tasks.crossmatch import _provenance_content
+
+    with override_settings(FINK_ENABLED=False):
+        _, disabled_hash = _provenance_content()
+    with override_settings(FINK_ENABLED=True):
+        _, enabled_hash = _provenance_content()
+    assert enabled_hash != disabled_hash
+
+
+def _fink_setting(name, **env_overrides):
+    env = {k: v for k, v in os.environ.items() if not k.startswith('FINK_')}
+    env.update(env_overrides)
+    result = subprocess.run(
+        [
+            sys.executable,
+            '-c',
+            f'import project.settings as s; print(repr(s.{name}))',
+        ],
+        cwd=APP_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+@pytest.mark.parametrize(
+    'raw, expected',
+    [
+        ('true', 'True'),
+        ('1', 'True'),
+        ('yes', 'True'),
+        ('false', 'False'),
+        ('', 'False'),
+    ],
+)
+def test_fink_switch_parses_like_babamuls(raw, expected):
+    assert _fink_setting('FINK_ENABLED', FINK_ENABLED=raw) == expected
+
+
+def test_fink_setting_defaults():
+    assert _fink_setting('FINK_TOPIC') == "'fink_remove_unlikely_transients_lsst'"
+    assert _fink_setting('FINK_MAX_PARTITION_FETCH_BYTES') == '1048576'
+    assert _fink_setting('FINK_OBJECT_URL_TEMPLATE') == "''"
+    assert _fink_setting('FINK_USERNAME') == "''"
+
+
+def test_fink_fetch_size_is_an_integer_setting():
+    assert (
+        _fink_setting(
+            'FINK_MAX_PARTITION_FETCH_BYTES', FINK_MAX_PARTITION_FETCH_BYTES='524288'
+        )
+        == '524288'
+    )

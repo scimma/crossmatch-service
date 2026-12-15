@@ -41,12 +41,17 @@ PROVENANCE_RECORDING_RELEASE = '0.15.0'
 
 # Broker identifiers as stored in ``AlertDelivery.broker``, in reporting order.
 _BROKER_ENFORCED = ('antares', 'lasair')
-_SERVICE_ENFORCED = ('pittgoogle', 'babamul')
+_SERVICE_ENFORCED = ('pittgoogle', 'babamul', 'fink')
 
 
 def babamul_enabled() -> bool:
     """Whether Babamul is a broker on this cluster (``BABAMUL_ENABLED``)."""
     return bool(settings.BABAMUL_ENABLED)
+
+
+def fink_enabled() -> bool:
+    """Whether Fink is a broker on this cluster (``FINK_ENABLED``)."""
+    return bool(settings.FINK_ENABLED)
 
 
 def pittgoogle_enabled() -> bool:
@@ -56,7 +61,11 @@ def pittgoogle_enabled() -> bool:
 
 def _broker_enabled(broker: str) -> bool:
     """Whether ``broker`` is a current broker; ANTARES and Lasair always are."""
-    switches = {'pittgoogle': pittgoogle_enabled, 'babamul': babamul_enabled}
+    switches = {
+        'pittgoogle': pittgoogle_enabled,
+        'babamul': babamul_enabled,
+        'fink': fink_enabled,
+    }
     switch = switches.get(broker)
     return switch() if switch is not None else True
 
@@ -129,7 +138,7 @@ def crossmatch_radius_arcsec() -> float | None:
 
 
 def service_min_reliability() -> float | None:
-    """The reliability cut this service enforces itself (Pitt-Google, Babamul)."""
+    """The reliability cut this service enforces itself (Pitt-Google, Babamul, Fink)."""
     return _json_float(getattr(settings, 'MIN_DIASOURCE_RELIABILITY', None))
 
 
@@ -194,7 +203,7 @@ def reliability_cuts() -> list[dict[str, Any]]:
 
     Returns:
         One entry per current broker (``antares``, ``lasair``, plus
-        ``pittgoogle`` and ``babamul`` when their switches are on), each with
+        ``pittgoogle``, ``babamul`` and ``fink`` when their switches are on), each with
         ``broker``, ``min_reliability``, ``enforced_by``, ``status``, and
         ``as_of``.
     """

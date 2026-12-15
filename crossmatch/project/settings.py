@@ -956,7 +956,7 @@ LASAIR_GROUP_ID = _lasair_group_id
 ######################################################################
 # Broker filter standard — see scimma_crossmatch_service_design.md §2.2
 #
-# Single rule applied across every broker (ANTARES, Lasair, Pitt-Google, Babamul):
+# Single rule applied across every broker (ANTARES, Lasair, Pitt-Google, Babamul, Fink):
 # the latest diaSource for a diaObject must have reliability >= this
 # threshold. Reliability is the LSST DM real/bogus score (RBTransiNetTask,
 # DM-39378). Broker-agnostic so future broker clients added under
@@ -1036,6 +1036,27 @@ BABAMUL_TOPICS = [
 ]
 
 ######################################################################
+# Fink Kafka consumer
+#
+# FINK_ENABLED is the one switch for Fink on a cluster, as BABAMUL_ENABLED is
+# for Babamul: it gates the consumer's deployment and every place the service
+# names Fink as a current broker. Off by default. Past Fink deliveries stay
+# visible in summaries and lookups whatever it says.
+FINK_ENABLED = os.getenv('FINK_ENABLED', 'false').lower() in ('true', '1', 'yes')
+FINK_KAFKA_SERVER = os.environ.get('FINK_KAFKA_SERVER', '')
+# Recorded for operators only; it is not sent to Kafka (Fink authenticates by
+# consumer group id, which is the Fink login).
+FINK_USERNAME = os.environ.get('FINK_USERNAME', '')
+FINK_GROUP_ID = os.environ.get('FINK_GROUP_ID', '')
+FINK_TOPIC = os.environ.get('FINK_TOPIC', 'fink_remove_unlikely_transients_lsst')
+# Upper bound on bytes fetched per partition per request. Fink messages carry
+# image cutouts and an over-large fetch can exceed librdkafka's fetch timeout on
+# a slow link, so this is tunable without a release.
+FINK_MAX_PARTITION_FETCH_BYTES = int(
+    os.environ.get('FINK_MAX_PARTITION_FETCH_BYTES', '1048576')
+)
+
+######################################################################
 # SCiMMA Hopskotch publisher
 #
 HOPSKOTCH_BROKER_URL = os.environ.get('HOPSKOTCH_BROKER_URL', 'kafka://kafka.scimma.org')
@@ -1101,6 +1122,9 @@ BABAMUL_OBJECT_URL_TEMPLATE = os.getenv(
     'BABAMUL_OBJECT_URL_TEMPLATE',
     'https://babamul.caltech.edu/objects/LSST/{diaObjectId}',
 )
+# Fink's object page template; empty means no Fink link is shown. Set it only
+# after checking by content that a real and a nonexistent diaObjectId differ.
+FINK_OBJECT_URL_TEMPLATE = os.getenv('FINK_OBJECT_URL_TEMPLATE', '')
 
 ######################################################################
 # Database
