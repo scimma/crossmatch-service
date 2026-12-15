@@ -83,9 +83,11 @@ with the PROD kubeconfig.
 `ci/check_env_contract.py` reads each contract component's env from the
 render. A component that is not rendered at all, such as `pittgoogle-consumer`
 once it is switched off, currently reports every one of its variables as
-missing. Make the checker skip a contract component that does not appear in
-the render, or that the chart values switch off, and print a line saying it
-was skipped.
+missing. Make the checker skip a contract component only when its chart value
+switches it off (for `pittgoogle-consumer`, `pittgoogle_consumer.enabled:
+false`), and print a line saying it was skipped. Any other component missing
+from the render must still fail the check, so a workload that disappears by
+accident (a template error, a values typo) is caught rather than skipped.
 
 In the same MR, bump `CONTRACT_REF` in `.gitlab-ci.yml` to the app's merged
 commit that added `PITTGOOGLE_ENABLED` to `deploy-contract.yaml`:
@@ -102,6 +104,21 @@ Expected: the merge commit of the Pitt-Google switch PR. Use its full SHA
 The env-contract job must pass on the MR before you merge it.
 
 ## Step 3: turn the consumer off and roll the new image
+
+Do this in the daytime, after the last Rubin night's alerts have all been
+crossmatched (no alerts left ingested or queued but not yet matched). A
+Pitt-Google alert ingested before the switch-off but crossmatched after it is
+recorded with provenance that leaves out Pitt-Google's reliability cut, because
+the workers then read the switch as off. With nothing queued, no object is
+affected. Check from the DEV (or PROD) database:
+
+```bash
+kubectl -n crossmatch-service exec statefulset/celery-worker -- python manage.py shell -c \
+  "from core.models import Alert; print(Alert.objects.filter(status__in=[Alert.Status.INGESTED, Alert.Status.QUEUED]).count())"
+```
+
+Expected: `0`. If not, wait for the next batch (they run about every 15
+minutes) and check again.
 
 DEV first. In `apps/crossmatch-service/values-dev.yaml`:
 
