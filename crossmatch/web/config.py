@@ -134,7 +134,7 @@ def catalogs() -> Any:
 
 
 def brokers() -> Any:
-    """Upstream brokers and their configured topics (unset -> NOT_CONFIGURED)."""
+    """Current upstream brokers and their configured topics (unset -> NOT_CONFIGURED)."""
     try:
         rows = [
             {
@@ -145,11 +145,12 @@ def brokers() -> Any:
                 'name': 'Lasair',
                 'topic': _present(getattr(settings, 'LASAIR_TOPIC', None)),
             },
-            {
+        ]
+        if provenance.pittgoogle_enabled():
+            rows.append({
                 'name': 'Pitt-Google',
                 'topic': _present(getattr(settings, 'PITTGOOGLE_TOPIC', None)),
-            },
-        ]
+            })
         if provenance.babamul_enabled():
             topics = list(getattr(settings, 'BABAMUL_TOPICS', None) or [])
             rows.append({

@@ -184,7 +184,7 @@ def test_section_unavailable_renders_at_the_page(client):
 # --- U6: brokers & consuming pages ------------------------------------------
 
 
-@override_settings(MIN_DIASOURCE_RELIABILITY=0.6)
+@override_settings(MIN_DIASOURCE_RELIABILITY=0.6, PITTGOOGLE_ENABLED=True)
 def test_brokers_page_lists_brokers_and_threshold(client):
     """The Brokers page lists the three brokers and the reliability threshold (R8)."""
     body = client.get(reverse('web:brokers')).content.decode()
@@ -192,6 +192,13 @@ def test_brokers_page_lists_brokers_and_threshold(client):
     assert 'Lasair' in body
     assert 'Pitt-Google' in body
     assert '0.6' in body
+
+
+@override_settings(PITTGOOGLE_ENABLED=False)
+def test_brokers_page_omits_pittgoogle_when_disabled(client):
+    body = client.get(reverse('web:brokers')).content.decode()
+    assert 'Pitt-Google' not in body
+    assert 'ANTARES' in body
 
 
 @override_settings(BABAMUL_ENABLED=False)

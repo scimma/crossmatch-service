@@ -34,7 +34,7 @@ from django.conf import settings
 
 from api.contract import CODE_DESCRIPTIONS, InputStatus, ObjectStatus
 from api.discovery import COINCIDENCE_CAVEAT, NOT_IN_SERVICE_CAVEAT
-from core.provenance import babamul_enabled
+from core.provenance import babamul_enabled, pittgoogle_enabled
 from chat_mcp.identifiers import (
     KIND_ID, KIND_PRECISION_LOST, KIND_TNS, KIND_UNRECOGNIZED, Classified, Identifier,
 )
@@ -104,7 +104,11 @@ def link_note() -> str:
 
 
 def _does_not_answer() -> tuple[str, ...]:
-    brokers = ['Lasair', 'ANTARES', 'Pitt-Google'] + (['Babamul'] if babamul_enabled() else [])
+    brokers = (
+        ['Lasair', 'ANTARES']
+        + (['Pitt-Google'] if pittgoogle_enabled() else [])
+        + (['Babamul'] if babamul_enabled() else [])
+    )
     return (
         NOT_IN_SERVICE_CAVEAT,
         COINCIDENCE_CAVEAT,
