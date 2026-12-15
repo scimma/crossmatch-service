@@ -138,7 +138,7 @@ Planning resolved the earlier questions: measured-position matching (KTD1), the 
 
 ### Sources / Research
 
-- Grounding dossier, untracked: `docs/grounding/euclid-dr1-mer.md`. It covers the Wide catalog metadata, schema notes and the integration points in this repo.
+- Grounding dossier: `docs/grounding/euclid-dr1-mer.md`. It covers the Wide catalog metadata, schema notes and the integration points in this repo.
 - IRSA Euclid DR1 MER HATS collections: `s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey` and `.../mer_catalogue_deep_survey`. Each has a README with citation instructions.
 - data.lsdb.io catalog pages: `https://data.lsdb.io/Euclid/Euclid_DR1/MER/Catalogue_(Wide_Survey)/` and `.../Catalogue_(Deep_Survey)`.
 - Current nearest-only call: `crossmatch/matching/catalog.py` (`n_neighbors=1`).

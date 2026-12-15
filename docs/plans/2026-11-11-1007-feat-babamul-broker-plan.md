@@ -116,7 +116,7 @@ The service ingests Rubin alerts from ANTARES, Lasair and Pitt-Google. Babamul p
 
 ### Sources / Research
 
-- Grounding dossier (untracked): `docs/grounding/babamul.md`. It covers the broker wiring points, the reliability standard, provenance, the compose and chart layout, and the user-facing broker lists.
+- Grounding dossier: `docs/grounding/babamul.md`. It covers the broker wiring points, the reliability standard, provenance, the compose and chart layout, and the user-facing broker lists.
 - Precedent: `docs/brainstorms/2026-03-06-add-lasair-broker-brainstorm.md`, `docs/plans/2026-03-06-feat-lasair-kafka-consumer-plan.md`, `docs/plans/2026-04-03-001-feat-add-pittgoogle-alert-consumer-plan.md`, `docs/plans/2026-10-26-1546-fix-antares-api-v2-upgrade-plan.md`.
 - Reliability rule: `crossmatch/project/settings.py` (the `MIN_DIASOURCE_RELIABILITY` block). Provenance split: `crossmatch/core/provenance.py`. Pitt-Google's filter: `crossmatch/brokers/pittgoogle/consumer.py`.
 - Learnings:
