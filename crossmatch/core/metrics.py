@@ -63,6 +63,31 @@ BABAMUL_MESSAGES = Counter(
     ["topic", "outcome"],
 )
 
+#: Fink messages handled by the Fink consumer, by ``outcome``
+#: (ingested|duplicate|below_cut|no_object|undecodable|error). ``ingested`` and
+#: ``duplicate`` match ``crossmatch_alerts_ingested_total{broker="fink"}``.
+FINK_MESSAGES = Counter(
+    "crossmatch_fink_messages_total",
+    "Fink messages handled, by outcome.",
+    ["outcome"],
+)
+
+#: Bytes received from Fink (message key plus value), to measure the bandwidth
+#: the Fink topic needs.
+FINK_BYTES = Counter(
+    "crossmatch_fink_bytes_total",
+    "Bytes received from Fink, message key plus value.",
+)
+
+#: Messages the Fink consumer is behind, per assigned partition: the high
+#: watermark minus the consumed position, refreshed about once a minute.
+FINK_CONSUMER_LAG = Gauge(
+    "crossmatch_fink_consumer_lag_messages",
+    "Fink messages not yet consumed, per assigned partition.",
+    ["partition"],
+    multiprocess_mode="max",
+)
+
 #: Crossmatch batches completed by the Celery worker, by ``result``
 #: (completed|failed).
 CROSSMATCH_BATCHES = Counter(
