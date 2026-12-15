@@ -115,6 +115,8 @@
 {{- end }}
 
 {{- define "pittgoogle.env" -}}
+- name: PITTGOOGLE_ENABLED
+  value: {{ .Values.pittgoogle_consumer.enabled | quote }}
 - name: PITTGOOGLE_TOPIC
   value: {{ .Values.pittgoogle_consumer.topic | quote }}
 - name: PITTGOOGLE_SUBSCRIPTION
@@ -168,6 +170,8 @@
 {{- define "crossmatch.env" -}}
 - name: BABAMUL_ENABLED
   value: {{ .Values.babamul_consumer.enabled | quote }}
+- name: PITTGOOGLE_ENABLED
+  value: {{ .Values.pittgoogle_consumer.enabled | quote }}
 - name: GAIA_HATS_URL
   value: {{ .Values.crossmatch.gaia_hats_url | quote }}
 - name: DES_HATS_URL
