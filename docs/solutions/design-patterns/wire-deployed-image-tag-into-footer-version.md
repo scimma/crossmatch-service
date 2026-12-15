@@ -66,7 +66,7 @@ structurally impossible because both the running code and the footer derive from
 the same `common.image.tag`. (The deployed gitops chart, in a separate repo, is the
 authoritative one: it sets `APP_VERSION` from `common.image.tag` in its `common.env`
 define, so every app pod gets it, not only web. The in-repo chart sets it on web
-only, and its "kept in sync with the gitops web env" comment is out of date.)
+only, and its comment says so.)
 
 **3. Local compose defaults to a non-release value.**
 `docker/docker-compose.yaml`:

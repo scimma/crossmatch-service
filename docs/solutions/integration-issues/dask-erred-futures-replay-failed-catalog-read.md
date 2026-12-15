@@ -48,11 +48,11 @@ c.run_on_scheduler(lambda dask_scheduler: {
 
 ## Solution
 
-Two changes in `crossmatch/matching/catalog.py`, on branch `fix/release-erred-dask-futures-on-read-retry` (not yet committed, no PR open as of this writing).
+Two changes in `crossmatch/matching/catalog.py`, landed in scimma/crossmatch-service#146 and released in v0.20.0.
 
 1. **Release this process's failed futures after every failed read.** `_release_erred_futures()` finds the default client's futures whose status is `'error'` and cancels them. It then polls `run_on_scheduler` for up to 5 s until the scheduler confirms the client no longer wants those keys. The scheduler-side check is a closure defined inside the function, so cloudpickle ships it by value; the scheduler process cannot import this Django module. `_read_with_retry` calls the release on every caught exception, before deciding to retry, skip or fail loud. It wraps the call best-effort, so a failure while releasing can never replace the read error. `SoftTimeLimitExceeded` still propagates.
 
-2. **Treat `ClientResponseError` as transient.** It joins `_TRANSIENT_READ_SIGNATURES`. An HTTP error response mid range read is wrapped by fsspec exactly like a disconnect, and the status code is lost in the wrapping, so it gets the same treatment as `FileNotFoundError`: retried, then the catalog is skipped for the batch with a `partial` payload, instead of failing the batch loudly.
+2. **Treat `ClientResponseError` as transient.** It joins `_TRANSIENT_READ_SIGNATURES`. An HTTP error response mid range read is wrapped by fsspec exactly like a disconnect, and the status code is lost in the wrapping, so it gets the same treatment as `FileNotFoundError`: retried, then the catalog is skipped for the batch with a `partial` payload, instead of failing the batch loudly. Since catalog URL failover (v0.21.0), retries run out per copy, the next copy in the catalog's `hats_urls` is tried (`read_with_failover` in `matching/failover.py`), and the catalog is skipped (`CatalogUrlsUnavailable` -> `CATALOG_SKIPPED`) only when no copy serves the read.
 
 To unstick a cluster that is already wedged, restart the Celery workers:
 
@@ -81,12 +81,13 @@ Cancelling the erred futures drops the client's wants, so the scheduler forgets 
   - `test_retry_recomputes_after_a_failed_dask_compute` runs a real in-process `LocalCluster` and lsdb compute with a fault that fires once. It fails without the release, because the stored error comes back.
   - `test_http_error_response_from_catalog_host_is_transient` covers the classification.
   - `test_failed_futures_release_error_does_not_replace_the_read_error` covers the best-effort guard.
+- **Failover does not remove the need for the release.** A fallback copy builds a different graph (different keys), so failing over never replays the failed copy's error (`crossmatch/tests/test_catalog_failover.py::test_a_fallback_read_on_dask_does_not_replay_the_failed_copys_error`). Retries within one copy, and catalogs with a single URL such as SkyMapper DR4, still rebuild the same keys and depend on `_release_erred_futures`.
 - **Testing gotcha:** lsdb ships the partition function to the worker by value, even on an in-process cluster, so in-memory test state is copied and never shared between attempts. Keep fault state on disk, as the test does with a flag file in `tmp_path`.
 - **Mocked tests can't catch this.** Any retry around a Dask compute needs a test on a real (in-process) distributed cluster. A test that replaces the compute with a plain function never sees the scheduler's stored result.
 - **Proposed signal, not built:** log the elapsed time of a failed catalog compute in the `Crossmatch failed for catalog` line. A failure in milliseconds immediately means a reused stored error, not a network problem.
 
 ## Related
 
-- [Transient data.lsdb.io disconnects surface as a cryptic fsspec TypeError](hats-catalog-read-transient-disconnect-fsspec-typeerror.md): introduced `_read_with_retry` and the signature list.
-- [A flaky data.lsdb.io read surfaces as FileNotFoundError](hats-catalog-read-flaky-endpoint-filenotfounderror.md): the `FileNotFoundError` signature this change mirrors for `ClientResponseError`.
+- [Transient data.lsdb.io read failures surface as a cryptic fsspec TypeError, or as FileNotFoundError](hats-catalog-read-transient-disconnect-fsspec-typeerror.md): introduced `_read_with_retry` and the signature list.
+  The same doc covers the `FileNotFoundError` signature this change mirrors for `ClientResponseError`.
 - [Celery soft time limit silently swallowed by the transient-read exception classifier](soft-time-limit-swallowed-by-exception-classifier.md): why the release guard re-raises `SoftTimeLimitExceeded`.

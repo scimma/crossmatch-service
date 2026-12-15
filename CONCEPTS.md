@@ -67,6 +67,11 @@ observation time at all). Alerts ingested before the basis was recorded have non
 first-detection basis guarantees the Alert sits in the night of its first detection; the
 others may place it in a later night.
 
+### Delivery
+The record that one **Broker** delivered one **Alert**: an Alert has at most one Delivery
+per Broker, however often that Broker repeats it. Per-broker arrival counts, and the
+check that a Broker has gone silent, count Deliveries rather than Alerts.
+
 ### Broker
 An upstream service that delivers the Vera C. Rubin Observatory alert stream — ANTARES,
 Lasair, Pitt-Google, and Babamul (Babamul only on clusters where it is enabled).
@@ -100,8 +105,10 @@ coincident source at the Alert's position, not a host-galaxy association: offset
 generally fall outside the radius, so the absence of a Match does not mean hostless.
 
 ### Skipped catalog
-A catalog that a Batch's crossmatch could not read even after retrying transient read
-failures (dropped connections to the catalog's host, or error responses from it). The
+A catalog that a Batch's crossmatch could not read from any usable **Catalog copy**
+even after retrying transient read failures (dropped connections to the catalog's host,
+or error responses from it), or whose fallback copy turned out not to match the
+configured catalog. The
 Batch still completes for the other catalogs, and the Payloads it publishes are marked
 partial.
 
@@ -145,7 +152,7 @@ the rollout.
 
 ### Operator surface
 An internal, ops-facing web UI exposed for running the service — the Grafana monitoring
-dashboards and the Flower Celery dashboard. Operator surfaces are gated behind per-user
+dashboards, the Alertmanager and Prometheus UIs, and the Flower Celery dashboard. Operator surfaces are gated behind per-user
 authentication; they are not public and are not part of the science data path.
 
 ### Gate

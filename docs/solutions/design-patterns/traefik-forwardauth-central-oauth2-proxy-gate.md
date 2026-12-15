@@ -19,8 +19,9 @@ tags: [oauth2-proxy, traefik, forwardauth, cilogon, oidc, cross-namespace, authe
 
 ## Context
 
-Several Traefik-fronted operator surfaces (here: Grafana on its own subdomain and
-Flower under a path on the apex host) needed per-user authentication, replacing an IP
+Several Traefik-fronted operator surfaces (here: Grafana, Alertmanager and
+Prometheus each on their own subdomain, and Flower under a path on the apex host; the
+read-model API can opt in via `web.auth.enabled`) needed per-user authentication, replacing an IP
 allowlist. The chosen shape is ONE oauth2-proxy Deployment, in its own `oauth2-proxy`
 namespace, acting as a confidential OIDC client of CILogon, with a dedicated auth host
 serving `/oauth2/*`. Each protected surface's Ingress references a small Traefik
@@ -40,7 +41,9 @@ oauth2-proxy Service, `query` = `/oauth2/sign_in?rd={url}`, and
 `statusRewrites {401: 302}`, which turns the bare 401 into a redirect to sign-in that
 carries the original URL as `rd`. The `chain` composes `[errors, forwardauth]` and is
 referenced from the Ingress annotation `traefik.ingress.kubernetes.io/router.middlewares`.
-Scoping `errors` to 403 as well makes not-allowlisted users loop forever.
+Several surfaces can share one `errors`/`forwardAuth` pair under per-surface `chain`
+names (as Alertmanager and Prometheus reuse Grafana's), so each surface's gate can be
+changed independently. Scoping `errors` to 403 as well makes not-allowlisted users loop forever.
 
 **Enable cross-namespace refs.** The `errors.service` reference points at oauth2-proxy
 in a different namespace, so Traefik needs
@@ -49,8 +52,10 @@ requires a Traefik restart to take effect). Prefer this over
 `allowExternalNameServices`, which permits arbitrary-DNS ExternalName services and is
 SSRF-adjacent.
 
-**Constrain redirects.** Set `--whitelist-domain` for every host the gate serves
-(subdomain and apex). oauth2-proxy discards an `rd` outside the whitelist and falls
+**Constrain redirects.** Set `--whitelist-domain` to both the apex and the
+leading-dot form (`crossmatch.scimma.org`, `.crossmatch.scimma.org`). The leading-dot
+form matches only subdomains, so without the bare apex Flower's `rd` return URL is
+discarded. oauth2-proxy discards an `rd` outside the whitelist and falls
 back to `/`, closing the open-redirect hole.
 
 ## Why This Matters

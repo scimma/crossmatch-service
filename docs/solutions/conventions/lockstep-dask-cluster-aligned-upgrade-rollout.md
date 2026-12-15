@@ -43,7 +43,8 @@ To make skew loud instead of silent, the app carries a **fail-fast startup guard
 from the env; the gitops overlays set
 `dask_scheduler_address: tcp://dask-scheduler.dask.svc.cluster.local:8786`), the
 celery **master** runs `verify_dask_versions` once at `worker_init` — before any fork,
-where `sys.exit` actually works. It:
+where `sys.exit` actually works. It calls `check_cluster_alignment` (also used by
+`replay_run`), which:
 
 - compares Dask's own reported packages plus numpy/pandas across client / scheduler /
   workers via `_check_versions` (using `client.get_versions`), over
@@ -54,7 +55,8 @@ where `sys.exit` actually works. It:
   (`_OFF_BOUNDARY_PACKAGES`), so `_check_versions` is blind to exactly the dependency
   that matters most.
 
-Any drift record from either check triggers `_fail_fast()`, which SIGTERMs the parent
+Any drift record from either check, or a `DaskAlignmentError` (scheduler unreachable,
+no workers registered), triggers `_fail_fast()`, which SIGTERMs the parent
 process so the pod exits non-zero and Kubernetes surfaces it as **CrashLoopBackOff**
 (rather than an infinite billiard respawn loop inside a fork).
 
@@ -87,14 +89,14 @@ and passes on the **first** try, with no CrashLoop.
 
   ```
   kubectl apply -f argocd-apps/dask-prod.yaml           # roll the cluster first
-  # wait: scheduler + all workers Running on the new image tag (e.g. 0.11.0)
+  kubectl -n dask rollout status deploy/dask-scheduler deploy/dask-worker --timeout=15m
   kubectl apply -f argocd-apps/crossmatch-service-prod.yaml
   ```
 
-  (the gitops repo's `docs/prod-promotion-runbook.md` step 3 stresses applying crossmatch-service and
-  dask **together** so a partial promotion never leaves new-app-against-old-cluster;
-  its command block lists crossmatch-service first, so for a cluster-aligned upgrade run
-  the dask apply first.
+  (The gitops repo's `docs/prod-promotion-runbook.md` step 3 encodes this order: apply
+  crossmatch-service and dask **together**, always, with dask first, then `rollout
+  status`, then crossmatch-service, so a partial promotion never leaves
+  new-app-against-old-cluster.
   Dask-first is the safe refinement of "together": it satisfies the same lockstep
   requirement while also guaranteeing the guard passes on the first attempt. Both tag
   edits still ship in one reviewed commit and one release tag; only the two `kubectl

@@ -92,10 +92,11 @@ reverts alerts to `INGESTED` and re-raises (the outer handler in `crossmatch_bat
 
 Guard `SoftTimeLimitExceeded` **by type** and re-raise it, placing the guard
 **before** every broad `except Exception` and before any message/chain-based
-classification, in all three places. Type-matching short-circuits ahead of the
-chain-walking classifier.
+classification, at the three original sites below. Type-matching short-circuits
+ahead of the chain-walking classifier. Later code added more guard sites (see
+Prevention).
 
-Per-catalog handler (shape as shipped; now in `compute_crossmatch`, which sets an `outcome` with if/elif/else instead of `continue`, same logic):
+Per-catalog handler (shape as shipped; now in `compute_crossmatch`, which sets an `outcome` with if/elif/else instead of `continue`, same logic). Since v0.21.0 the read inside the `try` goes through `read_with_failover` (`matching/failover.py`), and an extra branch skips the catalog on `CatalogUrlsUnavailable` / `CatalogCopyMismatch`; the type-guard still comes first:
 
 ```python
 try:
@@ -171,8 +172,11 @@ inspection is not.
 - The pattern has spread with the code: on `main` the same type-guard also
   precedes the broad handlers in `_compute_tns_enrichment`,
   `_persist_tns_associations`, `_prepare_object_records`,
-  `_write_object_records`, `_classify_catalog` and `_skymap_moc`. A new broad
-  `except` on the batch path needs one too.
+  `_write_object_records`, `_classify_catalog` and `_skymap_moc`; in
+  `read_with_failover` (`matching/failover.py`), which records the copy failure
+  as `time_limit` and re-raises, with its own guard so a failing recorder cannot
+  replace the soft limit; and around the `_release_erred_futures()` call inside
+  `_read_with_retry`. A new broad `except` on the batch path needs one too.
 - Add a regression test that raises `SoftTimeLimitExceeded` **chained from a
   representative transient** and asserts it propagates (reverts / is not
   retried), not merely a bare-exception test. The bare case passes even with the
@@ -180,29 +184,28 @@ inspection is not.
 
 Regression tests covering this:
 
-- `crossmatch/tests/test_crossmatch_time_limit.py:86`
-  (`test_soft_limit_chained_from_transient_not_skipped`) — raises
+- `crossmatch/tests/test_crossmatch_time_limit.py::test_soft_limit_chained_from_transient_not_skipped` — raises
   `SoftTimeLimitExceeded` chained from a `RuntimeError("ServerDisconnectedError:
   ...")` and asserts the alert reverts to `INGESTED` rather than the catalog being
   skipped.
-- `crossmatch/tests/test_crossmatch_time_limit.py:110`
-  (`test_soft_limit_during_row_build_not_swallowed`) — raises the soft limit from
+- `crossmatch/tests/test_crossmatch_time_limit.py::test_soft_limit_during_row_build_not_swallowed` — raises the soft limit from
   inside per-row payload build and asserts the per-row `except Exception:
   continue` does not swallow it (alert reverts, nothing published).
-- `crossmatch/tests/test_catalog_read_retry.py:131`
-  (`test_soft_time_limit_is_not_retried`) — inside `_read_with_retry`, raises the
+- `crossmatch/tests/test_catalog_read_retry.py::test_soft_time_limit_is_not_retried` — inside `_read_with_retry`, raises the
   soft limit chained from a fake `ServerDisconnectedError` and asserts it
   propagates on the first attempt (`calls["n"] == 1`) instead of being retried.
+- `crossmatch/tests/test_catalog_failover.py::test_soft_time_limit_chained_from_a_transient_is_still_reraised`
+  and `::test_a_failing_recorder_never_replaces_the_soft_time_limit` — the same
+  guarantees through the failover layer.
 
 ## Related Issues
 
-- [Transient data.lsdb.io disconnects surface as a cryptic fsspec TypeError](hats-catalog-read-transient-disconnect-fsspec-typeerror.md)
+- [Transient data.lsdb.io read failures surface as a cryptic fsspec TypeError, or as FileNotFoundError](hats-catalog-read-transient-disconnect-fsspec-typeerror.md)
   — introduces the exact classifier this bug exploits: `is_transient_read_error` /
   `_transient_read_signature` walking `__cause__`/`__context__` and matching
   `_TRANSIENT_READ_SIGNATURES` by class-name/message. This bug is the flip side:
   that same chain-walk incidentally catches a *chained* `SoftTimeLimitExceeded`.
-- [A flaky data.lsdb.io read surfaces as FileNotFoundError for a file that exists](hats-catalog-read-flaky-endpoint-filenotfounderror.md)
-  — adds `FileNotFoundError` to the same signature list via the same
-  `_read_with_retry` mechanism. A reminder that broadening the chain-walk match to
-  catch more transients can also catch control-flow exceptions like this one; a
-  type-guard ahead of the classifier is what keeps the two apart.
+  The same doc covers adding `FileNotFoundError` to the signature list. A
+  reminder that broadening the chain-walk match to catch more transients can
+  also catch control-flow exceptions like this one; a type-guard ahead of the
+  classifier is what keeps the two apart.

@@ -124,7 +124,8 @@ CHANGELOG.md:20 (verbatim excerpt): "...it is retried, and if it persists the ca
 CHANGELOG.md:26 (SkyMapper dead URL, verbatim excerpt): "SkyMapper DR4 is read from `https://data.lsdb.io/hats/skymapper_dr4` by default. On 2026-10-27 data.lsdb.io rebuilt SkyMapper DR4 as a HATS collection, and the old `.../skymapper_dr4/catalog` URL now returns 404, so every crossmatch batch since then skipped SkyMapper as a transient read failure. ... A local `docker/.env` that sets `SKYMAPPER_HATS_URL` to the old URL needs updating; DEV and PROD take the URL from gitops."
 The recorded fix is a URL change; no second URL is mentioned.
 
-docs/solutions/integration-issues/hats-catalog-read-flaky-endpoint-filenotfounderror.md:
+docs/solutions/integration-issues/hats-catalog-read-flaky-endpoint-filenotfounderror.md (since consolidated into
+`hats-catalog-read-transient-disconnect-fsspec-typeerror.md`):
 - :2 title: "A flaky data.lsdb.io read surfaces as FileNotFoundError for a file that exists, and stalls the whole pipeline"
 - :23-27 "The DES / DELVE / SkyMapper HATS catalogs were served over HTTP from `data.lsdb.io` (DES and DELVE have since moved to `s3://stpubdata`; only SkyMapper DR4 is still served from `data.lsdb.io`)."
 

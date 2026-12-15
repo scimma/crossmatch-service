@@ -204,7 +204,7 @@ A deterministic error on the current URL is re-raised unchanged (R16) and is not
 
 ### Assumptions
 
-- A host whose failures appear only under heavy concurrent batch reads (the data.lsdb.io pattern in `docs/solutions/integration-issues/hats-catalog-read-flaky-endpoint-filenotfounderror.md`) may pass the single-partition probe. The accepted consequence is that its long-failed alert clears and fires again only after a further threshold.
+- A host whose failures appear only under heavy concurrent batch reads (the data.lsdb.io pattern in `docs/solutions/integration-issues/hats-catalog-read-transient-disconnect-fsspec-typeerror.md`) may pass the single-partition probe. The accepted consequence is that its long-failed alert clears and fires again only after a further threshold.
 - A read killed by the batch hard time limit runs no Python and records nothing. The existing stuck-batch timer recovers the batch.
 
 ### Risks & Dependencies
