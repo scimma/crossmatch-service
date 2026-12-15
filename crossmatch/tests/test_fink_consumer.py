@@ -357,6 +357,32 @@ def test_db_outage_pauses_keeps_polling_then_ingests_the_held_message():
 
 @pytest.mark.django_db
 @override_settings(**SETTINGS)
+def test_rebuild_during_db_retry_leaves_the_held_message_unstored():
+    message = _alert()
+    real_ingest = consumer.ingest_alert
+    calls = []
+
+    def flaky(canonical, broker):
+        calls.append(broker)
+        if len(calls) == 1:
+            _FakeConsumer.instances[0].during_pause.append(
+                _kafka_error(KafkaError._ALL_BROKERS_DOWN, fatal=True)
+            )
+            raise OperationalError('connection is closed')
+        return real_ingest(canonical, broker=broker)
+
+    script = [message, message]
+    with mock.patch.object(consumer, 'ingest_alert', side_effect=flaky):
+        _run(script)
+
+    first, second = _FakeConsumer.instances
+    assert first.stored == [] and first.closed
+    assert second.stored == [message.offset()]
+    assert AlertDelivery.objects.filter(broker='fink').count() == 1
+
+
+@pytest.mark.django_db
+@override_settings(**SETTINGS)
 def test_message_from_rebalanced_partition_during_db_retry_is_rewound():
     message = _alert()
     stray = _alert(diaObjectId=170433143923278200)

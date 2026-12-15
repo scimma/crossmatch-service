@@ -271,6 +271,11 @@ def consume_alerts() -> None:
                 FINK_BYTES.inc(_message_size(message))
                 try:
                     outcome = _handle(message, kafka)
+                except _Rebuild:
+                    # Raised while a database retry kept the consumer alive:
+                    # the message was never ingested, so leave its offset
+                    # unstored and let the rebuild read it again.
+                    raise
                 except Exception as err:
                     logger.error(
                         'Error ingesting Fink alert',
