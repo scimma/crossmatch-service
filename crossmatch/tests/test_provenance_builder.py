@@ -563,7 +563,10 @@ def test_fink_switch_parses_like_babamuls(raw, expected):
 def test_fink_setting_defaults():
     assert _fink_setting('FINK_TOPIC') == "'fink_remove_unlikely_transients_lsst'"
     assert _fink_setting('FINK_MAX_PARTITION_FETCH_BYTES') == '1048576'
-    assert _fink_setting('FINK_OBJECT_URL_TEMPLATE') == "''"
+    assert (
+        _fink_setting('FINK_OBJECT_URL_TEMPLATE')
+        == "'https://lsst.fink-portal.org/{diaObjectId}'"
+    )
     assert _fink_setting('FINK_USERNAME') == "''"
 
 

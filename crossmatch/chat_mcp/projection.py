@@ -34,7 +34,7 @@ from django.conf import settings
 
 from api.contract import CODE_DESCRIPTIONS, InputStatus, ObjectStatus
 from api.discovery import COINCIDENCE_CAVEAT, NOT_IN_SERVICE_CAVEAT
-from core.provenance import babamul_enabled, pittgoogle_enabled
+from core.provenance import babamul_enabled, fink_enabled, pittgoogle_enabled
 from chat_mcp.identifiers import (
     KIND_ID, KIND_PRECISION_LOST, KIND_TNS, KIND_UNRECOGNIZED, Classified, Identifier,
 )
@@ -93,9 +93,18 @@ def join_names(names: list[str], conjunction: str = 'and') -> str:
     return f"{', '.join(names[:-1])} {conjunction} {names[-1]}"
 
 
+def fink_link_enabled() -> bool:
+    """Whether answers carry a Fink link: Fink is on and has a link template."""
+    return fink_enabled() and bool(settings.FINK_OBJECT_URL_TEMPLATE)
+
+
 def link_names() -> str:
     """The object links each answer offers, e.g. 'TNS, Lasair and ANTARES'."""
-    return join_names(['TNS', 'Lasair', 'ANTARES'] + (['Babamul'] if babamul_enabled() else []))
+    return join_names(
+        ['TNS', 'Lasair', 'ANTARES']
+        + (['Babamul'] if babamul_enabled() else [])
+        + (['Fink'] if fink_link_enabled() else [])
+    )
 
 
 def link_note() -> str:
@@ -108,6 +117,7 @@ def _does_not_answer() -> tuple[str, ...]:
         ['Lasair', 'ANTARES']
         + (['Pitt-Google'] if pittgoogle_enabled() else [])
         + (['Babamul'] if babamul_enabled() else [])
+        + (['Fink'] if fink_enabled() else [])
     )
     return (
         NOT_IN_SERVICE_CAVEAT,
@@ -221,7 +231,7 @@ def _provenance_basis(
 
 
 def _links(object_id: str, tns_url: str | None) -> dict[str, str | None]:
-    """TNS, Lasair and ANTARES links for one object, plus Babamul when enabled."""
+    """TNS, Lasair and ANTARES links for one object, plus enabled brokers' links."""
     links = {
         'tns': tns_url,
         'lasair': settings.LASAIR_OBJECT_URL_TEMPLATE.format(diaObjectId=object_id),
@@ -229,6 +239,8 @@ def _links(object_id: str, tns_url: str | None) -> dict[str, str | None]:
     }
     if babamul_enabled():
         links['babamul'] = settings.BABAMUL_OBJECT_URL_TEMPLATE.format(diaObjectId=object_id)
+    if fink_link_enabled():
+        links['fink'] = settings.FINK_OBJECT_URL_TEMPLATE.format(diaObjectId=object_id)
     return links
 
 

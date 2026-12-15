@@ -158,6 +158,11 @@ def brokers() -> Any:
                 'topic': _present(topics[0] if topics else None),
                 'topics': topics,
             })
+        if provenance.fink_enabled():
+            rows.append({
+                'name': 'Fink',
+                'topic': _present(getattr(settings, 'FINK_TOPIC', None)),
+            })
         return rows
     except Exception as exc:  # noqa: BLE001
         logger.warning('web_config_brokers_unavailable', error=str(exc))

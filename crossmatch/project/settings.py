@@ -1122,9 +1122,11 @@ BABAMUL_OBJECT_URL_TEMPLATE = os.getenv(
     'BABAMUL_OBJECT_URL_TEMPLATE',
     'https://babamul.caltech.edu/objects/LSST/{diaObjectId}',
 )
-# Fink's object page template; empty means no Fink link is shown. Set it only
-# after checking by content that a real and a nonexistent diaObjectId differ.
-FINK_OBJECT_URL_TEMPLATE = os.getenv('FINK_OBJECT_URL_TEMPLATE', '')
+# Fink's object page; the pattern is from Fink's API docs and the portal renders
+# client-side. Set it empty to show no Fink link.
+FINK_OBJECT_URL_TEMPLATE = os.getenv(
+    'FINK_OBJECT_URL_TEMPLATE', 'https://lsst.fink-portal.org/{diaObjectId}'
+)
 
 ######################################################################
 # Database

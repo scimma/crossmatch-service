@@ -456,6 +456,34 @@ def test_tool_text_names_pittgoogle_as_a_broker_only_when_enabled(enabled):
     assert any('Pitt-Google' in text for text in texts) is enabled
 
 
+@pytest.mark.parametrize('enabled', [False, True])
+def test_tool_text_names_fink_only_when_enabled(enabled):
+    from chat_mcp.tools import TOOLS
+    from chat_mcp.views import instructions
+
+    with override_settings(FINK_ENABLED=enabled):
+        texts = [instructions()] + [tool.description() for tool in TOOLS.values()]
+        summary_enum = TOOLS[SUMMARY_TOOL].input_schema()['properties']['broker'][
+            'enum'
+        ]
+
+    # A switched-off broker stays a valid filter: its past deliveries remain.
+    assert 'fink' in summary_enum
+    for text in texts:
+        assert ('Fink' in text) is enabled, text[:80]
+
+
+def test_tool_text_offers_no_fink_link_when_it_is_on_without_a_link_template():
+    from chat_mcp.tools import TOOLS
+    from chat_mcp.views import instructions
+
+    with override_settings(FINK_ENABLED=True, FINK_OBJECT_URL_TEMPLATE=''):
+        assert 'Fink' not in instructions()
+        assert 'Fink' not in TOOLS['lookup_rubin_transients'].description()
+        # The broker lists still name Fink: it is a current broker.
+        assert 'Fink' in TOOLS[SUMMARY_TOOL].description()
+
+
 @pytest.mark.django_db(transaction=True)
 def test_summary_call_logs_the_tool_counts_and_outcome(client, frozen_now):
     _summary_objects(3)

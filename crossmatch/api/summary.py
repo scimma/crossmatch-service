@@ -124,7 +124,7 @@ class SummaryFilters:
 
     Attributes:
         broker: Normalized broker name (``antares``, ``lasair``, ``pittgoogle``,
-            ``babamul``).
+            ``babamul``, ``fink``).
         catalog: A ``CROSSMATCH_CATALOGS`` name.
         catalog_match: ``with`` or ``without``; set exactly when ``catalog`` is.
     """

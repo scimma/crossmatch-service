@@ -67,15 +67,25 @@ def test_seam_never_exposes_secret_settings():
         assert secret_value not in blob
 
 
-@pytest.mark.parametrize('pittgoogle, babamul, expected', [
-    (False, False, ['ANTARES', 'Lasair']),
-    (True, False, ['ANTARES', 'Lasair', 'Pitt-Google']),
-    (False, True, ['ANTARES', 'Lasair', 'Babamul']),
-    (True, True, ['ANTARES', 'Lasair', 'Pitt-Google', 'Babamul']),
+@pytest.mark.parametrize('pittgoogle, babamul, fink, expected', [
+    (False, False, False, ['ANTARES', 'Lasair']),
+    (True, False, False, ['ANTARES', 'Lasair', 'Pitt-Google']),
+    (False, True, False, ['ANTARES', 'Lasair', 'Babamul']),
+    (True, True, False, ['ANTARES', 'Lasair', 'Pitt-Google', 'Babamul']),
+    (False, False, True, ['ANTARES', 'Lasair', 'Fink']),
+    (True, True, True, ['ANTARES', 'Lasair', 'Pitt-Google', 'Babamul', 'Fink']),
 ])
-def test_broker_rows_list_only_current_brokers(pittgoogle, babamul, expected):
-    with override_settings(PITTGOOGLE_ENABLED=pittgoogle, BABAMUL_ENABLED=babamul):
+def test_broker_rows_list_only_current_brokers(pittgoogle, babamul, fink, expected):
+    with override_settings(
+        PITTGOOGLE_ENABLED=pittgoogle, BABAMUL_ENABLED=babamul, FINK_ENABLED=fink
+    ):
         assert [row['name'] for row in config.brokers()] == expected
+
+
+@override_settings(FINK_ENABLED=True, FINK_TOPIC='fink_remove_unlikely_transients_lsst')
+def test_enabled_fink_row_shows_its_topic():
+    row = next(r for r in config.brokers() if r['name'] == 'Fink')
+    assert row['topic'] == 'fink_remove_unlikely_transients_lsst'
 
 
 @override_settings(PITTGOOGLE_ENABLED=True, PITTGOOGLE_TOPIC='lsst-alerts-json')
