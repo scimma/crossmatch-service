@@ -30,14 +30,14 @@ tags:
 
 ## Context
 
-The crossmatch service pulls scientific values out of HATS catalogs (Gaia DR3, DES Y6 Gold, DELVE DR3 Gold, SkyMapper DR4; Euclid DR1 MER on DEV) via LSDB and has to land them in two JSON-only sinks: a Django `JSONField` on the `CatalogMatch` record, and a JSON notification published over Hopskotch (Kafka via hop-client).
+The crossmatch service pulls scientific values out of HATS catalogs (Gaia DR3, DES Y6 Gold, DELVE DR3 Gold, SkyMapper DR4, Euclid DR1 MER Deep/Wide, and the env-gated Gaia DR4 and Roman RAPID Rally) via LSDB and has to land them in two JSON-only sinks: a Django `JSONField` on the `CatalogMatch` record, and a JSON notification published over Hopskotch (Kafka via hop-client).
 
 The friction is a type-system boundary. A crossmatch result is a pandas DataFrame; its cells are *not* Python scalars. Catalog flag and magnitude columns come back as numpy scalars (`np.int16`/`np.int32`/`np.int64`, `np.float32`/`np.float64`, `np.bool_`) and missing values arrive as a zoo of sentinels (`None`, float `nan`, `pd.NaT`, `pd.NA`). None of these are JSON-native:
 
 - A Django `JSONField` cannot store a numpy scalar, and `json.dumps` cannot serialize one — you get `TypeError: Object of type int64 is not JSON serializable`.
 - A float `nan` *does* pass through Python's `json` encoder, but it emits the bare token `NaN`, which is invalid JSON that strict parsers (and many Kafka consumers) reject.
 
-On top of the dtype problem, the four catalogs disagree on column-name casing (Gaia/SkyMapper lowercase, DES/DELVE UPPERCASE, SkyMapper's coordinates carry a J2000 suffix: `raj2000`/`dej2000`), and LSDB's crossmatch will silently rename any catalog column that collides with an alert column. So the boundary needs both a value coercion and a key normalization, plus a couple of up-front guards so failures are loud and local instead of silent and catalog-wide.
+On top of the dtype problem, the catalogs disagree on column-name casing (Gaia/SkyMapper lowercase, DES/DELVE UPPERCASE, SkyMapper's coordinates carry a J2000 suffix: `raj2000`/`dej2000`), and LSDB's crossmatch will silently rename any catalog column that collides with an alert column. So the boundary needs both a value coercion and a key normalization, plus a couple of up-front guards so failures are loud and local instead of silent and catalog-wide.
 
 ## Guidance
 
@@ -53,10 +53,7 @@ Centralize the numpy/pandas → JSON coercion in one small, dependency-light hel
 
 ### Supporting practice: load and validate catalog subset columns up front
 
-`lsdb.open_catalog(url)` with no `columns` argument loads only the catalog's **default** columns — your requested science column may simply not be there. Two parts:
-
-- Introspect the *full* schema with `lsdb.open_catalog(url, columns="all").columns`, then load the subset you actually want with an explicit `columns=[...]`.
-- Validate requested columns against the full schema before loading, and raise a clear error naming the offending column. Otherwise a misspelled or wrong-case name surfaces as a cryptic parquet error deep inside `.compute()` instead of a named one. See `_get_catalog` in `crossmatch/matching/catalog.py`.
+`lsdb.open_catalog(url)` loads only a catalog's **default** columns; introspect with `columns="all"` and validate requested columns before loading (`_get_catalog` in `crossmatch/matching/catalog.py`). The rule and its rationale live in the root `CLAUDE.md` Gotchas and in [Declarative per-catalog payload_columns](../conventions/catalog-specific-payload-columns.md).
 
 ### Supporting practice: normalize case while preserving meaningful suffixes
 
@@ -64,7 +61,7 @@ Because survey column casing is inconsistent, lowercase the payload keys (`WAVG_
 
 ### Supporting practice: guard against crossmatch suffix collisions
 
-`crossmatch(..., suffix_method='overlapping_columns')` renames only the columns that collide between the two catalogs. If a requested catalog column shares a name with an alert column (`uuid`, `lsst_diaObject_diaObjectId`, `ra_deg`, `dec_deg`), it gets silently `_catalog`-suffixed and the payload key mapping breaks. Reject such requests up front with an explicit `_ALERT_COLUMNS` collision check (`crossmatch/matching/catalog.py`).
+A requested catalog column that shares a name with an alert column is silently `_catalog`-suffixed by `crossmatch(suffix_method='overlapping_columns')`; `_ALERT_COLUMNS` in `crossmatch/matching/catalog.py` rejects it up front. See the root `CLAUDE.md` Gotchas and [Declarative per-catalog payload_columns](../conventions/catalog-specific-payload-columns.md).
 
 ### Supporting practice: build per-row defensively
 

@@ -100,7 +100,8 @@ unless prefixed `gitops/` (= sibling `../crossmatch-service-k8s-gitops/`). No ex
 - same plan :139-143 "KTD4 -- add `storage_options` only if U1 proves them necessary. If the plain anonymous read fails,
   the likely cause is bucket region (not credentials). Apply any needed options to **both** `open_catalog` calls"
 - docs/solutions/integration-issues/hats-catalog-read-flaky-endpoint-filenotfounderror.md:2 "A flaky data.lsdb.io read
-  surfaces as FileNotFoundError for a file that exists, and stalls the whole pipeline".
+  surfaces as FileNotFoundError for a file that exists, and stalls the whole pipeline". (Since consolidated into
+  `docs/solutions/integration-issues/hats-catalog-read-transient-disconnect-fsspec-typeerror.md`.)
 
 ## 6. Where catalog names surface to users
 - core/provenance.py:103-123 `catalog_releases()` -> `[{'name': ..., 'release': ...}]` "in configured order".

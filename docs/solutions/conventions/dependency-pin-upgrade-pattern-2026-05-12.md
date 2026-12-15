@@ -33,9 +33,11 @@ A fail-fast Dask version check at celery worker startup (`crossmatch/core/dask.p
    - `docker/docker-compose.yaml`, `dask-scheduler` service, `EXTRA_PIP_PACKAGES` string — the local scheduler container pin.
    - `docker/docker-compose.yaml`, `dask-worker` service, `EXTRA_PIP_PACKAGES` string — the local worker container pin. (Both strings currently pin lsdb, hats, nested-pandas, numpy and pandas, plus unpinned s3fs.)
 
+   For a dask/distributed or Python bump there are more: the `image:` tag of both compose Dask services (`ghcr.io/dask/dask:<dask-version>-py<python>`) and the `FROM python:...` base image in `docker/Dockerfile`.
+
    Splitting these across commits is unsafe: the local docker-compose stack's fail-fast version check fires at celery worker startup against whichever pins are currently in tree, so a commit that updates the application pin but not the container pins (or vice versa) will trip the check and fail until the remaining sites are updated.
 
-2. **Understand the two startup checks and what each covers.** `_VERSION_CHECK_PACKAGES` in `crossmatch/core/dask.py` compares `python`, `distributed`, `dask`, `msgpack`, `cloudpickle`, `toolz`, `tornado`, `numpy`, `pandas` via `client.get_versions()`. That call does not report `lsdb`/`hats` (they sit above the Dask serialization boundary), so a *separate* off-boundary check — `_check_off_boundary_versions`, added in the 0.10.4 upgrade — queries each worker's `lsdb`/`hats` version via `client.run` and fails fast on skew. Between the two, both the serialization-critical set AND `lsdb`/`hats` now surface at worker startup; only a package in neither set would go undetected until the smoke run. Before upgrading, determine which check (if any) covers the package.
+2. **Understand the two startup checks and what each covers.** `_VERSION_CHECK_PACKAGES` in `crossmatch/core/dask.py` compares `python`, `distributed`, `dask`, `msgpack`, `cloudpickle`, `toolz`, `tornado`, `numpy`, `pandas` via `client.get_versions()`. That call does not report `lsdb`/`hats` (they sit above the Dask serialization boundary), so a *separate* off-boundary check — `_check_off_boundary_versions`, added in the 0.10.4 upgrade (scimma/crossmatch-service#101) — queries each worker's `lsdb`/`hats` version via `client.run` and fails fast on skew. Between the two, both the serialization-critical set AND `lsdb`/`hats` now surface at worker startup; only a package in neither set would go undetected until the smoke run. Before upgrading, determine which check (if any) covers the package.
 
 3. **Follow the verification path in order, and treat the smoke run as load-bearing.**
    1. Confirm pip can resolve the new pin without conflict. Run inside Python 3.12 — a venv or a container. Host Python 3.10 fails pip resolution because `django>=6.0,<6.1` in `crossmatch/requirements.base.txt` requires Python 3.12+.
@@ -57,7 +59,7 @@ A fail-fast Dask version check at celery worker startup (`crossmatch/core/dask.p
      Do not reach for a blanket `--upgrade`: it moves the whole transitive tree, and every package that moves is another version the Dask cluster must match. Then read the lock diff and confirm that it contains only the packages you intended to move plus the capping package. Record the forced transitive move in the CHANGELOG and the PR, because the base file does not show it.
    - **The lock header records `pip-compile`'s own options, and they vary with the pip-tools version.** The `lock-drift` check (`.github/workflows/lock-drift.yml`) installs `"pip<26.2" pip-tools`, which gives the newest pip-tools under that pip cap, then recompiles and fails on any byte difference, header included. A lock compiled with a different pip or pip-tools can differ from CI's only in the header comment and still fail the check. Regenerate it in a Python 3.12 venv that uses the same install line as the workflow. If the header changes anyway, that is a pip-tools release changing its output; the check on the PR is the authority on whether it matches.
 
-5. **Determine whether source-code edits are needed before touching the pins.** For drop-in maintenance bumps (patch or minor releases with no API changes), check the upstream release notes and diff the call sites in this repo. The two `lsdb` call sites today are `crossmatch/matching/catalog.py` (`lsdb.open_catalog`) and `crossmatch/tasks/crossmatch.py` (`lsdb.from_dataframe`). If the public signatures those call sites use are unchanged, the upgrade is a pure pin bump with no code edits. If signatures or behaviors changed, plan source edits alongside the pin bump and note the scope expansion in the commit message.
+5. **Determine whether source-code edits are needed before touching the pins.** For drop-in maintenance bumps (patch or minor releases with no API changes), check the upstream release notes and diff the call sites in this repo. The lsdb/hats API surface this repo uses: `lsdb.open_catalog`, the private `lsdb.loaders.hats.read_hats._read_dataset`, `hats.read_hats` and `hats.io.skymap.read_skymap` (`matching/catalog.py`, `matching/url_probe.py`), `Catalog.crossmatch(suffix_method='overlapping_columns')` (`matching/catalog.py`), and `lsdb.from_dataframe` (`tasks/crossmatch.py`). Diff the private `_read_dataset` signature on every bump; no compatibility promise covers it. If the signatures those call sites use are unchanged, the upgrade is a pure pin bump with no code edits. If signatures or behaviors changed, plan source edits alongside the pin bump and note the scope expansion in the commit message.
 
 ## Why This Matters
 
@@ -78,7 +80,7 @@ If `requirements.base.txt` moves but `crossmatch/requirements.lock` is not regen
 
 ## Examples
 
-### LSDB 0.8.1 → 0.9.0 upgrade (branch `refactor/lsdb-upgrade-0.9.0`, 2026-05-12)
+### LSDB 0.8.1 → 0.9.0 upgrade (scimma/crossmatch-service#42, 2026-05-12)
 
 Three pin sites updated in one atomic commit (this upgrade predates `crossmatch/requirements.lock`; the same bump today would also regenerate the lock, making it four):
 
@@ -104,7 +106,7 @@ lsdb 0.11.0 requires hats 0.11 and nested-pandas 0.7, and both require `pandas>=
 
 The regenerated lock header changed from `pip-compile --output-file=...` to `pip-compile --no-index --output-file=...`. The regeneration ran under pip-tools 7.6.1, and the previous lock dated from pip-tools 7.6.0; nothing else about the compile changed. Regenerated with the CI install line, the lock recompiled byte-for-byte, and `lock-drift` passed on the PR.
 
-### LSDB 0.11.0 → 0.12.0 upgrade (branch `chore/lsdb-0-11-2-upgrade`, 2026-12-07)
+### LSDB 0.11.0 → 0.12.0 upgrade (scimma/crossmatch-service#134, released in v0.20.0, 2026-12-07)
 
 lsdb 0.12.0 requires hats 0.12 and nested-pandas 0.7.3 or later, and nested-pandas 0.7.4 requires `pyarrow>=26` and `fsspec>=2026.2.0`, while the lock held pyarrow 24.0.0 as a transitive pin. A plain recompile (no `--upgrade`) discarded the conflicting locked pyarrow and resolved it to 26.0.1 without any `--upgrade-package`. fsspec stayed at 2026.4.0, which s3fs 2026.4.0 holds and which already met the new floor. The lock diff was exactly four packages: hats, lsdb, nested-pandas and pyarrow. pyarrow is not in the version-skew guard, so app/cluster alignment rests on the shared image tag, and the replay is the check on published values. The upgrade first targeted 0.11.2 and was retargeted to 0.12.0 on the same branch before it shipped.
 
