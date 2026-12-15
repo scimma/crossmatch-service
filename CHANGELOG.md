@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-15
+
 ### Added
 
 - Pitt-Google is now a per-cluster choice, switched by `PITTGOOGLE_ENABLED` and off by default, because its Google Cloud Pub/Sub subscription is billed to our project. In the chart, `pittgoogle_consumer.enabled` (now `false` by default) controls both whether the consumer runs and the switch, as `babamul_consumer.enabled` does for Babamul. With it off, the Brokers page, the reliability cuts in service provenance, and the chat connector stop naming Pitt-Google as a current broker. `docs/runbooks/pittgoogle-switch-off.md` gives the gitops and GCP steps to switch it off on a cluster and delete its subscription, and to switch it back on.
@@ -349,7 +351,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/scimma/crossmatch-service/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/scimma/crossmatch-service/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/scimma/crossmatch-service/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/scimma/crossmatch-service/compare/v0.20.0...v0.21.0
