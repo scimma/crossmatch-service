@@ -193,6 +193,45 @@ def _source_mjd(source: dict) -> float | None:
     return _mjd(source.get('midpointMjdTai') or source.get('midPointTai'))
 
 
+def _lsst_event_time(
+    dia_object: dict, dia_source: dict, history
+) -> tuple[datetime, str]:
+    """Best-available first-detection time for an LSST-layout alert.
+
+    diaObject.firstDiaSourceMjdTai (first_detection), else the earliest
+    midpoint over the previous diaSources and the diaSource when the history
+    holds any usable entry (first_detection), else the diaSource midpoint
+    (later_detection), else now (ingest_time). Malformed history falls
+    through to the next source rather than raising.
+
+    Args:
+        dia_object: The alert's diaObject, or an empty dict when absent.
+        dia_source: The triggering diaSource.
+        history: The alert's prvDiaSources, as received.
+
+    Returns:
+        The event time and its basis.
+    """
+    source_mjd = _source_mjd(dia_source)
+    history_mjds = []
+    if isinstance(history, list):
+        for entry in history:
+            if isinstance(entry, dict):
+                mjd = _source_mjd(entry)
+                if mjd is not None:
+                    history_mjds.append(mjd)
+
+    object_first_mjd = _mjd(dia_object.get('firstDiaSourceMjdTai'))
+    if object_first_mjd is not None:
+        return _mjd_to_datetime(object_first_mjd), Basis.FIRST_DETECTION
+    if history_mjds:
+        earliest = min(history_mjds + ([source_mjd] if source_mjd is not None else []))
+        return _mjd_to_datetime(earliest), Basis.FIRST_DETECTION
+    if source_mjd is not None:
+        return _mjd_to_datetime(source_mjd), Basis.LATER_DETECTION
+    return datetime.now(tz=timezone.utc), Basis.INGEST_TIME
+
+
 def normalize_pittgoogle(alert) -> dict:
     """Normalize a Pitt-Google alert to the internal canonical format.
 
@@ -213,26 +252,9 @@ def normalize_pittgoogle(alert) -> dict:
     dia_object = payload['diaObject']
     dia_source = payload['diaSource']
 
-    source_mjd = _source_mjd(dia_source)
-    history_mjds = []
-    history = payload.get('prvDiaSources')
-    if isinstance(history, list):
-        for entry in history:
-            if isinstance(entry, dict):
-                mjd = _source_mjd(entry)
-                if mjd is not None:
-                    history_mjds.append(mjd)
-
-    object_first_mjd = _mjd(dia_object.get('firstDiaSourceMjdTai'))
-    if object_first_mjd is not None:
-        event_time, basis = _mjd_to_datetime(object_first_mjd), Basis.FIRST_DETECTION
-    elif history_mjds:
-        earliest = min(history_mjds + ([source_mjd] if source_mjd is not None else []))
-        event_time, basis = _mjd_to_datetime(earliest), Basis.FIRST_DETECTION
-    elif source_mjd is not None:
-        event_time, basis = _mjd_to_datetime(source_mjd), Basis.LATER_DETECTION
-    else:
-        event_time, basis = datetime.now(tz=timezone.utc), Basis.INGEST_TIME
+    event_time, basis = _lsst_event_time(
+        dia_object, dia_source, payload.get('prvDiaSources')
+    )
 
     return {
         'lsst_diaObject_diaObjectId': dia_object['diaObjectId'],
@@ -325,7 +347,7 @@ def normalize_babamul(record: dict, topic: str) -> dict | None:
         topic: The Kafka topic it arrived on, kept in the stored payload.
 
     Returns:
-        The canonical dict, or None when the alert has no (or a zero) diaObjectId or no
+        The canonical dict, or None when the alert has no diaObjectId or no
         finite position (a skip, not an error).
     """
     candidate = record.get('candidate') if isinstance(record, dict) else None
@@ -417,29 +439,8 @@ def normalize_fink(record: dict) -> dict | None:
     dia_object = record.get('diaObject')
     if not isinstance(dia_object, dict):
         dia_object = {}
-    source_mjd = _source_mjd(source)
-    history_mjds = []
     history = record.get('prvDiaSources')
-    if isinstance(history, list):
-        for entry in history:
-            if isinstance(entry, dict):
-                mjd = _source_mjd(entry)
-                if mjd is not None:
-                    history_mjds.append(mjd)
-
-    object_first_mjd = _mjd(dia_object.get('firstDiaSourceMjdTai'))
-    if object_first_mjd is not None:
-        event_time, basis = _mjd_to_datetime(object_first_mjd), Basis.FIRST_DETECTION
-    elif history_mjds:
-        earliest = min(history_mjds + ([source_mjd] if source_mjd is not None else []))
-        event_time, basis = _mjd_to_datetime(earliest), Basis.FIRST_DETECTION
-    elif source_mjd is not None:
-        event_time, basis = _mjd_to_datetime(source_mjd), Basis.LATER_DETECTION
-    else:
-        event_time, basis = datetime.now(tz=timezone.utc), Basis.INGEST_TIME
-
-    # The object's own count when Fink carries it, else previous detections
-    # plus the triggering one; unknown without either.
+    event_time, basis = _lsst_event_time(dia_object, source, history)
     detection_count = _count(dia_object.get('nDiaSources'))
     if detection_count is None and isinstance(history, list):
         detection_count = len(history) + 1

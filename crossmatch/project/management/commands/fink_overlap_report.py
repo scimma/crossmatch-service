@@ -11,18 +11,20 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 
+from api.errors import InvalidQuery
+from api.timeparse import parse_timestamp
 from core.overlap import MIN_DETECTIONS, OverlapReport, Share, fink_overlap
 
 _LABELS = {'antares': 'ANTARES', 'lasair': 'Lasair', 'babamul': 'Babamul'}
 
 
-def _parse_when(raw: str) -> datetime:
-    """Parse an ISO 8601 datetime; a value without an offset is taken as UTC.
+def _parse_when(raw: str, option: str) -> datetime:
+    """Parse an ISO 8601 datetime by the API's rule; naive values are UTC.
 
     Args:
         raw: The command-line value.
+        option: The option name, for the error message.
 
     Returns:
         A timezone-aware datetime.
@@ -31,14 +33,9 @@ def _parse_when(raw: str) -> datetime:
         CommandError: The value is not an ISO 8601 datetime.
     """
     try:
-        parsed = parse_datetime(raw)
-    except ValueError:
-        parsed = None
-    if parsed is None:
-        raise CommandError(f'not an ISO 8601 datetime: {raw!r}')
-    if timezone.is_naive(parsed):
-        parsed = parsed.replace(tzinfo=dt_timezone.utc)
-    return parsed
+        return parse_timestamp(raw, option)
+    except InvalidQuery as err:
+        raise CommandError(str(err)) from err
 
 
 def _row(label: str, share: Share) -> str:
@@ -99,12 +96,12 @@ class Command(BaseCommand):
     def handle(self, *args: object, **options: object) -> None:
         """Measure the overlap over the window and print the table."""
         until = (
-            _parse_when(str(options['until']))
+            _parse_when(str(options['until']), '--until')
             if options.get('until')
             else timezone.now() - timedelta(days=1)
         )
         since = (
-            _parse_when(str(options['since']))
+            _parse_when(str(options['since']), '--since')
             if options.get('since')
             else until - timedelta(hours=24)
         )

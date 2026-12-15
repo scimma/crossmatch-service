@@ -75,10 +75,12 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
         defaults={'detection_count': detection_count},
     )
     if not created:
-        # Raise the stored count when a re-delivery carries a larger one; a
-        # lower or missing count never lowers or clears it. The conditional
-        # UPDATE is atomic, so concurrent consumers cannot lower the value.
-        if detection_count is not None:
+        # The conditional UPDATE is atomic, so concurrent consumers cannot
+        # lower the stored count.
+        if detection_count is not None and (
+            delivery.detection_count is None
+            or delivery.detection_count < detection_count
+        ):
             AlertDelivery.objects.filter(pk=delivery.pk).filter(
                 Q(detection_count__isnull=True) | Q(detection_count__lt=detection_count)
             ).update(detection_count=detection_count)
