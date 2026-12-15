@@ -65,6 +65,26 @@ babamul_consumer:
       cpu: '2'
       memory: 2Gi
 
+fink_consumer:
+  # Off by default: needs the 'fink' secret (FINK_KAFKA_SERVER, FINK_GROUP_ID,
+  # FINK_USERNAME). Fink's group id is its login identity, so it and the server
+  # come from the secret, not from values, and DEV and PROD use separate
+  # credentials. The same value sets FINK_ENABLED for the workloads that report
+  # broker lists, so they agree with the consumer.
+  enabled: false
+  replicaCount: 1
+  service:
+    host: "fink-consumer"
+  topic: "fink_remove_unlikely_transients_lsst"
+  max_partition_fetch_bytes: "1048576"
+  resources:
+    requests:
+      cpu: '500m'
+      memory: 100Mi
+    limits:
+      cpu: '2'
+      memory: 2Gi
+
 broker_filter:
   # Broker-agnostic; see scimma_crossmatch_service_design.md §2.2.
   # Minimum reliability score (latest diaSource) admitted to ingest.

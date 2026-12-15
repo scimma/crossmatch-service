@@ -12,7 +12,7 @@
 #   secret: <secret name>     (only when source: secret)
 #   components: workloads that MUST receive the var
 #                (antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer,
-#                 celery-worker, celery-beat, flower, postgres)
+#                 fink-consumer, celery-worker, celery-beat, flower, postgres)
 #
 # This contract governs the application's own workloads only. The third-party
 # valkey subchart's env is out of scope and excluded by the CI extractor.
@@ -24,66 +24,66 @@ vars:
   - name: DJANGO_SECRET_KEY
     source: secret
     secret: django
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, flower]
   - name: DJANGO_SUPERUSER_PASSWORD
     source: secret
     secret: django
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, flower]
   - name: DJANGO_SUPERUSER_USERNAME
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, flower]
   - name: DJANGO_SUPERUSER_EMAIL
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, flower]
   - name: DJANGO_DEBUG
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, flower]
   - name: LOG_LEVEL
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, flower]
   - name: DEV_MODE
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
   - name: MAKE_MIGRATIONS
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
   - name: APP_ROOT_DIR
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
 
   # --- Database ---
   - name: DATABASE_HOST
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
   - name: DATABASE_PORT
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
   - name: DATABASE_USER
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
   - name: DATABASE_DB
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
   - name: DATABASE_PASSWORD
     source: secret
     secret: database
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
 
   # --- Valkey (message broker / result backend) ---
   - name: VALKEY_SERVICE
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
   - name: VALKEY_PORT
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, celery-beat, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, celery-beat, flower]
 
   # --- Celery ---
   - name: CELERY_TASK_TIME_LIMIT
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, flower]
   - name: CELERY_TASK_SOFT_TIME_LIMIT
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, flower]
   - name: CELERY_CONCURRENCY
     source: plain
     components: [celery-worker]
@@ -92,10 +92,10 @@ vars:
     components: [celery-worker]
   - name: DASK_SCHEDULER_ADDRESS
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, flower]
   - name: DASK_VERSION_CHECK_TIMEOUT_SECONDS
     source: plain
-    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, celery-worker, flower]
+    components: [antares-consumer, lasair-consumer, pittgoogle-consumer, babamul-consumer, fink-consumer, celery-worker, flower]
 
   # --- ANTARES consumer ---
   - name: ANTARES_API_KEY
@@ -131,7 +131,7 @@ vars:
   # topic selection. Do not require it on other components.
   - name: MIN_DIASOURCE_RELIABILITY
     source: plain
-    components: [pittgoogle-consumer, babamul-consumer]
+    components: [pittgoogle-consumer, babamul-consumer, fink-consumer]
   - name: PITTGOOGLE_TOPIC
     source: plain
     components: [pittgoogle-consumer]
@@ -180,6 +180,33 @@ vars:
   - name: BABAMUL_TOPICS
     source: plain
     components: [babamul-consumer]
+
+  # --- Fink consumer ---
+  # FINK_ENABLED is the one switch for Fink, as BABAMUL_ENABLED is for Babamul.
+  # With it off the fink-consumer is not rendered at all, so the env-contract
+  # checker must skip components absent from the render. Fink's group id is its
+  # login identity, so it and the server come from the 'fink' secret.
+  - name: FINK_ENABLED
+    source: plain
+    components: [fink-consumer, celery-worker, celery-beat, flower]
+  - name: FINK_KAFKA_SERVER
+    source: secret
+    secret: fink
+    components: [fink-consumer]
+  - name: FINK_GROUP_ID
+    source: secret
+    secret: fink
+    components: [fink-consumer]
+  - name: FINK_USERNAME
+    source: secret
+    secret: fink
+    components: [fink-consumer]
+  - name: FINK_TOPIC
+    source: plain
+    components: [fink-consumer]
+  - name: FINK_MAX_PARTITION_FETCH_BYTES
+    source: plain
+    components: [fink-consumer]
 
   # --- Hopskotch publish (celery worker) ---
   - name: HOPSKOTCH_BROKER_URL
