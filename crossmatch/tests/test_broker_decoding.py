@@ -22,11 +22,13 @@ from brokers.normalize import (
     antares_locus_first_detection_mjd,
     normalize_antares,
     normalize_babamul,
+    normalize_fink,
     normalize_lasair,
     normalize_pittgoogle,
+    passes_reliability_cut,
     select_antares_rubin_alert,
 )
-from core.models import Alert
+from core.models import Alert, AlertDelivery
 
 FIXTURES = Path(__file__).parent / "fixtures" / "brokers"
 
@@ -228,3 +230,150 @@ def test_babamul_alert_decodes_normalizes_and_ingests():
     alert = Alert.objects.get(lsst_diaObject_diaObjectId=170433143923278196)
     assert alert.lsst_diaSource_diaSourceId == 170433143923278197
     assert (alert.ra_deg, alert.dec_deg) == (210.5, -12.25)
+
+
+def _fink_canonical(record):
+    """Encode a Fink record as Fink sends it, decode it, and normalize it."""
+    from brokers.fink.decode import decode_message
+    from tests.fink_avro import encode
+
+    return normalize_fink(decode_message(*encode(record)))
+
+
+@pytest.mark.django_db
+def test_fink_alert_decodes_normalizes_and_ingests():
+    from tests.fink_avro import fixture_record
+
+    source = _fixture("fink_alert.json")["diaSource"]
+
+    canonical = _fink_canonical(fixture_record())
+
+    assert canonical["lsst_diaObject_diaObjectId"] == 171198362438074455
+    assert type(canonical["lsst_diaObject_diaObjectId"]) is int
+    assert canonical["ra_deg"] == source["ra"]
+    assert canonical["dec_deg"] == source["dec"]
+    assert canonical["lsst_diaSource_diaSourceId"] == 171202760056766576
+    assert canonical["reliability"] == pytest.approx(source["reliability"])
+    assert canonical["detection_count"] == 5
+    assert canonical["event_time"] == _MJD_EPOCH + timedelta(days=61356.01492125496)
+    assert canonical["event_time_basis"] == Alert.EventTimeBasis.FIRST_DETECTION
+    assert ingest_alert(canonical, "fink") is True
+    alert = Alert.objects.get(lsst_diaObject_diaObjectId=171198362438074455)
+    assert (alert.ra_deg, alert.dec_deg) == (source["ra"], source["dec"])
+    delivery = AlertDelivery.objects.get(alert=alert, broker="fink")
+    assert delivery.detection_count == 5
+
+
+def test_fink_diaobjectid_above_float_precision_stays_exact():
+    from tests.fink_avro import fixture_record
+
+    big = 2**63 - 1  # above 2**53, so a float round-trip would change it
+
+    canonical = _fink_canonical(fixture_record(diaObjectId=big))
+
+    assert canonical["lsst_diaObject_diaObjectId"] == big
+    assert type(canonical["lsst_diaObject_diaObjectId"]) is int
+    assert str(big) in json.dumps(canonical["payload"])
+
+
+def test_fink_payload_keeps_only_diasource_and_count():
+    from tests.fink_avro import fixture_record
+
+    canonical = _fink_canonical(fixture_record())
+
+    payload = canonical["payload"]
+    assert set(payload) == {"diaSource", "detection_count"}
+    assert payload["detection_count"] == 5
+    assert payload["diaSource"]["diaSourceId"] == 171202760056766576
+    text = json.dumps(payload, allow_nan=False)
+    for dropped in ("cutout", "clf", "pred", "xm", "snnSnVsOthers", "prvDiaSources"):
+        assert dropped not in text
+
+
+def test_fink_detection_count_falls_back_to_previous_detections():
+    from tests.fink_avro import fixture_record
+
+    record = fixture_record()
+    record["diaObject"] = None
+    record["prvDiaSources"] = record["prvDiaSources"][:3]
+
+    assert _fink_canonical(record)["detection_count"] == 4
+
+
+def test_fink_detection_count_prefers_diaobject_ndiasources():
+    from tests.fink_avro import fixture_record
+
+    record = fixture_record()
+    record["diaObject"]["nDiaSources"] = 7  # four previous detections listed
+
+    assert _fink_canonical(record)["detection_count"] == 7
+
+
+@pytest.mark.parametrize("reliability", [None, float("nan"), float("inf")])
+def test_fink_missing_or_nonfinite_reliability_fails_the_cut(reliability):
+    from tests.fink_avro import fixture_record
+
+    canonical = _fink_canonical(fixture_record(reliability=reliability))
+
+    assert canonical["reliability"] is None
+    assert passes_reliability_cut(canonical["reliability"], 0.6) is False
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"diaObjectId": None},
+        {"diaObjectId": 0},
+        {"ra": float("nan")},
+        {"dec": float("inf")},
+    ],
+)
+def test_fink_alert_without_object_id_or_position_is_skipped(overrides):
+    from tests.fink_avro import fixture_record
+
+    assert _fink_canonical(fixture_record(**overrides)) is None
+
+
+def test_fink_decode_parses_each_schema_key_once():
+    import fastavro
+
+    from brokers.fink import decode
+    from tests.fink_avro import encode, fixture_record
+
+    key, value = encode(fixture_record())
+    decode._SCHEMAS.clear()
+
+    with mock.patch.object(
+        decode.fastavro, "parse_schema", wraps=fastavro.parse_schema
+    ) as parse:
+        first = decode.decode_message(key, value)
+        second = decode.decode_message(bytes(key), value)
+
+    assert parse.call_count == 1
+    assert first == second
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        (None, "valid"),
+        (b"", "valid"),
+        (b"not json", "valid"),
+        (b'{"type": "record", "name": "x", "fields": [{"name": "a"}]}', "valid"),
+        ("valid", b""),
+        ("valid", "truncated"),
+    ],
+)
+def test_fink_undecodable_message_raises_decode_error(key, value):
+    from brokers.fink.decode import FinkDecodeError, decode_message
+    from tests.fink_avro import encode, fixture_record
+
+    good_key, good_value = encode(fixture_record())
+    key = good_key if key == "valid" else key
+    if value == "valid":
+        value = good_value
+    elif value == "truncated":
+        value = good_value[: len(good_value) // 2]
+
+    with pytest.raises(FinkDecodeError):
+        decode_message(key, value)

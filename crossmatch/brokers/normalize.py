@@ -325,7 +325,7 @@ def normalize_babamul(record: dict, topic: str) -> dict | None:
         topic: The Kafka topic it arrived on, kept in the stored payload.
 
     Returns:
-        The canonical dict, or None when the alert has no diaObjectId or no
+        The canonical dict, or None when the alert has no (or a zero) diaObjectId or no
         finite position (a skip, not an error).
     """
     candidate = record.get('candidate') if isinstance(record, dict) else None
@@ -373,5 +373,88 @@ def normalize_babamul(record: dict, topic: str) -> dict | None:
             'candid': record.get('candid', record.get('_id')),
             'topic': topic,
             'candidate': _json_safe(candidate),
+        },
+    }
+
+
+def normalize_fink(record: dict) -> dict | None:
+    """Normalize a decoded Fink LSST alert to the internal canonical format.
+
+    Fink carries the LSST alert layout: ``diaSource`` is the triggering
+    detection and holds the diaObjectId, position and reliability;
+    ``diaObject`` and ``prvDiaSources`` give the object's history. Fink's own
+    classification and crossmatch blocks (``clf``, ``pred``, ``xm``), the
+    cutouts and the previous detections are never stored: the payload keeps
+    only the diaSource and the detection count.
+
+    event_time follows normalize_pittgoogle(): diaObject.firstDiaSourceMjdTai
+    (first_detection), else the earliest midpoint over prvDiaSources and the
+    diaSource when the history holds any usable entry (first_detection), else
+    the diaSource midpoint (later_detection), else now (ingest_time).
+
+    Args:
+        record: The decoded Avro record.
+
+    Returns:
+        The canonical dict, or None when the alert has no usable diaObjectId
+        or no finite position (a skip, not an error).
+    """
+    source = record.get('diaSource') if isinstance(record, dict) else None
+    if not isinstance(source, dict):
+        return None
+    dia_object_id = source.get('diaObjectId')
+    ra = _finite(source.get('ra'))
+    dec = _finite(source.get('dec'))
+    if isinstance(dia_object_id, bool) or not isinstance(dia_object_id, int):
+        return None
+    if dia_object_id <= 0:
+        # Rubin uses 0 for "no object"; ingesting it would merge every such
+        # alert into one stored object.
+        return None
+    if ra is None or dec is None:
+        return None
+
+    dia_object = record.get('diaObject')
+    if not isinstance(dia_object, dict):
+        dia_object = {}
+    source_mjd = _source_mjd(source)
+    history_mjds = []
+    history = record.get('prvDiaSources')
+    if isinstance(history, list):
+        for entry in history:
+            if isinstance(entry, dict):
+                mjd = _source_mjd(entry)
+                if mjd is not None:
+                    history_mjds.append(mjd)
+
+    object_first_mjd = _mjd(dia_object.get('firstDiaSourceMjdTai'))
+    if object_first_mjd is not None:
+        event_time, basis = _mjd_to_datetime(object_first_mjd), Basis.FIRST_DETECTION
+    elif history_mjds:
+        earliest = min(history_mjds + ([source_mjd] if source_mjd is not None else []))
+        event_time, basis = _mjd_to_datetime(earliest), Basis.FIRST_DETECTION
+    elif source_mjd is not None:
+        event_time, basis = _mjd_to_datetime(source_mjd), Basis.LATER_DETECTION
+    else:
+        event_time, basis = datetime.now(tz=timezone.utc), Basis.INGEST_TIME
+
+    # The object's own count when Fink carries it, else previous detections
+    # plus the triggering one; unknown without either.
+    detection_count = _count(dia_object.get('nDiaSources'))
+    if detection_count is None and isinstance(history, list):
+        detection_count = len(history) + 1
+
+    return {
+        'lsst_diaObject_diaObjectId': int(dia_object_id),
+        'ra_deg': ra,
+        'dec_deg': dec,
+        'lsst_diaSource_diaSourceId': source.get('diaSourceId'),
+        'event_time': event_time,
+        'event_time_basis': basis,
+        'reliability': _finite(source.get('reliability')),
+        'detection_count': detection_count,
+        'payload': {
+            'diaSource': _json_safe(source),
+            'detection_count': detection_count,
         },
     }
