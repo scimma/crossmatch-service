@@ -315,6 +315,7 @@ def test_cone_cursor_notes_that_status_can_advance(client):
     assert 'advance between pages' in cursor['description']
 
 
+@override_settings(PITTGOOGLE_ENABLED=True)
 def test_provenance_description_states_the_reliability_cuts(client):
     text = _document(client)['components']['schemas']['Provenance']['description']
     for cut in ('antares', 'lasair', 'pittgoogle'):

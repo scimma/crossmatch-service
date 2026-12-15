@@ -992,6 +992,17 @@ ANTARES_GROUP_ID = _antares_group_id
 PITTGOOGLE_TOPIC = os.environ.get('PITTGOOGLE_TOPIC', 'lsst-alerts-json')
 PITTGOOGLE_SUBSCRIPTION = os.environ.get('PITTGOOGLE_SUBSCRIPTION', 'scimma-crossmatch-lsst-alerts-json')
 PITTGOOGLE_PUBLISHER_PROJECT = os.environ.get('PITTGOOGLE_PUBLISHER_PROJECT', 'pitt-alert-broker')
+# PITTGOOGLE_ENABLED is the one switch for Pitt-Google on a cluster, as
+# BABAMUL_ENABLED is for Babamul: the chart value that deploys the consumer also
+# sets it, and it gates every place the service names Pitt-Google as a current
+# broker (provenance, the web broker list, the chat connector). Off by default:
+# its Pub/Sub subscription is billed to our GCP project. Past Pitt-Google
+# deliveries stay visible in summaries and lookups whatever it says.
+PITTGOOGLE_ENABLED = os.getenv('PITTGOOGLE_ENABLED', 'false').lower() in (
+    'true',
+    '1',
+    'yes',
+)
 # GCP auth is handled by standard env vars:
 #   GOOGLE_CLOUD_PROJECT — the subscriber's GCP project (where the subscription lives)
 #   GOOGLE_APPLICATION_CREDENTIALS — path to service account JSON key file

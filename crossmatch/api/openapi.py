@@ -82,6 +82,7 @@ from api.summary import (
     UNIT_DESCRIPTION,
     broker_names,
     catalog_names,
+    current_broker_names,
 )
 from core import provenance
 from core.models import Alert, CutEnforcedBy, CutStatus
@@ -1908,6 +1909,7 @@ def _summary_schemas() -> dict[str, Any]:
     night = {'type': 'string', 'format': 'date', 'description': 'A dayObs date.'}
     catalogs = catalog_names()
     brokers = broker_names()
+    current_brokers = current_broker_names()
     basis_values = [*Alert.EventTimeBasis.values, BASIS_NOT_RECORDED]
     basis_lines = [
         'Which time placed an object in its night (its stored event_time).',
@@ -2054,14 +2056,17 @@ def _summary_schemas() -> dict[str, Any]:
                     'type': 'object',
                     'description': (
                         'Objects per delivering broker (an object counts toward '
-                        'each), and objects delivered by more than one.'
+                        'each), and objects delivered by more than one. Every '
+                        'current broker is listed; a broker this service no '
+                        'longer reads from is listed only for a window it '
+                        'delivered in.'
                     ),
                     'required': ['objects', 'multi_broker'],
                     'additionalProperties': False,
                     'properties': {
                         'objects': {
                             'type': 'object',
-                            'required': brokers,
+                            'required': current_brokers,
                             'additionalProperties': False,
                             'properties': {broker: count for broker in brokers},
                         },

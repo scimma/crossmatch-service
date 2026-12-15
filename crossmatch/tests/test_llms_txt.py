@@ -246,6 +246,7 @@ def test_catalog_list_change_reaches_every_surface(client, url):
     assert 'gaia_dr3' not in text
 
 
+@override_settings(PITTGOOGLE_ENABLED=True)
 @pytest.mark.parametrize('url', _SURFACES)
 def test_every_surface_agrees_on_configured_facts(client, url):
     text = client.get(url).content.decode()
@@ -259,7 +260,9 @@ def test_every_surface_agrees_on_configured_facts(client, url):
     assert str(settings.MIN_DIASOURCE_RELIABILITY) in text
 
 
-@override_settings(APP_VERSION='9.8.7', MIN_DIASOURCE_RELIABILITY=0.37)
+@override_settings(
+    APP_VERSION='9.8.7', MIN_DIASOURCE_RELIABILITY=0.37, PITTGOOGLE_ENABLED=True
+)
 @pytest.mark.parametrize('url', _SURFACES)
 def test_version_and_cut_changes_reach_every_surface(client, url):
     text = client.get(url).content.decode()
@@ -303,6 +306,7 @@ def _assert_methods_sentence(body: dict[str, Any]) -> None:
 
 
 @pytest.mark.django_db
+@override_settings(PITTGOOGLE_ENABLED=True)
 def test_f1_agent_vets_broker_candidates(client, openapi_validate):
     """F1: count significant-parallax Gaia matches, then fetch them, via discovery."""
     star = ObjectCrossmatchRecordFactory()
@@ -356,6 +360,7 @@ def test_f1_agent_vets_broker_candidates(client, openapi_validate):
 
 
 @pytest.mark.django_db
+@override_settings(PITTGOOGLE_ENABLED=True)
 def test_f2_agent_checks_a_spectroscopic_target_list(client, openapi_validate):
     """F2: positions and TNS names as one batch, one result per target, via discovery."""
     ra, dec = 150.0, 2.0

@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from django.http import QueryDict
+from django.test import override_settings
 
 from api.summary import night_end, night_start, summarize_window
 from core.models import Alert, AlertDelivery
@@ -186,6 +187,7 @@ def test_late_delivery_note_is_always_present():
 
 
 @pytest.mark.django_db
+@override_settings(PITTGOOGLE_ENABLED=True)
 def test_object_counts_once_per_broker_and_in_overlap_for_its_observed_night_only():
     alert = _obj(brokers=('antares',))
     _deliver(alert, 'lasair', _in_night(NIGHT) + timedelta(days=7))
@@ -318,6 +320,7 @@ def test_without_filter_splits_no_match_reasons_with_no_total_key():
 
 
 @pytest.mark.django_db
+@override_settings(PITTGOOGLE_ENABLED=True)
 def test_with_filter_restricts_every_statistic_to_coincident_objects():
     hit = _obj(matches=('gaia_dr3',), reliability=0.8, brokers=('lasair',))
     _obj(reliability=0.9)
@@ -473,6 +476,7 @@ def test_basis_note_absent_when_every_object_is_first_detection():
 
 
 @pytest.mark.django_db
+@override_settings(PITTGOOGLE_ENABLED=True)
 def test_empty_window_reports_zeros_nulls_and_the_latest_stored_object():
     latest = datetime(2026, 9, 14, 4, 30, tzinfo=UTC)
     AlertFactory(event_time=latest - timedelta(days=3))
@@ -528,6 +532,7 @@ def test_latest_object_ignores_filters_and_is_absent_when_window_has_objects():
 @pytest.mark.django_db
 def test_enabled_babamul_is_counted_and_filterable(settings):
     settings.BABAMUL_ENABLED = True
+    settings.PITTGOOGLE_ENABLED = True
     _obj(brokers=('babamul',))
     _obj(brokers=('lasair',))
 
@@ -541,14 +546,46 @@ def test_enabled_babamul_is_counted_and_filterable(settings):
 
 
 @pytest.mark.django_db
-def test_disabled_babamul_leaves_per_broker_counts_but_totals_count_stored_alerts(settings):
-    from api.errors import InvalidQuery
-
+def test_disabled_babamul_keeps_its_history_counted_and_filterable(settings):
+    """A switched-off broker's past deliveries stay visible (Babamul too)."""
     settings.BABAMUL_ENABLED = False
     _obj(brokers=('babamul',))
 
     body = _summary('night=2026-11-09')
-    assert 'babamul' not in body['brokers']['objects']
+    assert body['brokers']['objects']['babamul'] == 1
     assert body['totals']['objects'] == 1
-    with pytest.raises(InvalidQuery):
-        _summary('night=2026-11-09&broker=babamul')
+    filtered = _summary('night=2026-11-09&broker=babamul')
+    assert filtered['totals']['objects'] == 1
+
+
+@pytest.mark.django_db
+def test_disabled_pittgoogle_is_counted_for_a_night_it_delivered(settings):
+    settings.PITTGOOGLE_ENABLED = False
+    _obj(brokers=('pittgoogle',))
+    _obj(brokers=('lasair',))
+
+    body = _summary('night=2026-11-09')
+    assert body['brokers']['objects'] == {'antares': 0, 'lasair': 1, 'pittgoogle': 1}
+    assert body['totals']['objects'] == 2
+
+
+@pytest.mark.django_db
+def test_disabled_pittgoogle_is_absent_not_zero_for_a_night_without_it(settings):
+    settings.PITTGOOGLE_ENABLED = False
+    _obj(brokers=('lasair',))
+
+    body = _summary('night=2026-11-09')
+    assert body['brokers']['objects'] == {'antares': 0, 'lasair': 1}
+
+
+@pytest.mark.django_db
+def test_disabled_pittgoogle_is_still_a_valid_broker_filter(settings):
+    settings.PITTGOOGLE_ENABLED = False
+    _obj(brokers=('pittgoogle',))
+    _obj(night=date(2026, 11, 8), brokers=('lasair',))
+
+    with_it = _summary('night=2026-11-09&broker=Pitt-Google')
+    assert with_it['totals']['objects'] == 1
+    assert with_it['top'][0]['brokers'] == ['pittgoogle']
+    without_it = _summary('night=2026-11-08&broker=pittgoogle')
+    assert without_it['totals']['objects'] == 0

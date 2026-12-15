@@ -188,6 +188,7 @@ def test_all_invalid_batch_records_on_early_return(monkeypatch):
     ANTARES_DECLARED_MIN_RELIABILITY=0.6,
     ANTARES_DECLARED_MIN_RELIABILITY_AS_OF="2026-09-01",
     MIN_DIASOURCE_RELIABILITY=0.5,
+    PITTGOOGLE_ENABLED=True,
 )
 def test_records_delivering_brokers_frozen_at_matched(monkeypatch):
     alert = AlertFactory(status=Alert.Status.QUEUED)

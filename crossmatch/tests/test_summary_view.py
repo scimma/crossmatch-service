@@ -38,6 +38,32 @@ def test_summary_route_is_slashless():
     assert reverse('summary') == SUMMARY
 
 
+@pytest.mark.parametrize('delivered', [False, True])
+def test_switched_off_broker_counts_validate_with_or_without_it(
+    client,
+    openapi_validate,
+    settings,
+    delivered,
+):
+    settings.PITTGOOGLE_ENABLED = False
+    night = _past_night()
+    alert = AlertFactory(
+        event_time=night_start(night) + timedelta(hours=6),
+        event_time_basis=Alert.EventTimeBasis.FIRST_DETECTION,
+        status=Alert.Status.MATCHED,
+        reliability=0.8,
+    )
+    AlertDeliveryFactory(alert=alert, broker='pittgoogle' if delivered else 'lasair')
+    ObjectCrossmatchRecordFactory(alert=alert)
+
+    resp = client.get(SUMMARY, {'night': night.isoformat()})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    openapi_validate('summarize_rubin_transients_by_night', 200, body)
+    assert ('pittgoogle' in body['brokers']['objects']) is delivered
+
+
 def test_night_summary_validates(client, openapi_validate):
     night = _past_night()
     observed = night_start(night) + timedelta(hours=6)

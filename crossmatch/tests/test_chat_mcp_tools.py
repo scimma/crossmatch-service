@@ -323,7 +323,7 @@ def _summary_objects(count=3):
 
 
 @pytest.mark.django_db
-@override_settings(MCP_MAX_OBJECTS=7, SUMMARY_MAX_NIGHTS=12)
+@override_settings(MCP_MAX_OBJECTS=7, SUMMARY_MAX_NIGHTS=12, PITTGOOGLE_ENABLED=True)
 def test_summary_schema_enums_and_maximums_come_from_settings(client):
     from api.summary import broker_names
 
@@ -436,10 +436,24 @@ def test_tool_text_names_babamul_and_its_account_note_only_when_enabled(enabled)
         texts = [instructions()] + [tool.description() for tool in TOOLS.values()]
         summary_enum = TOOLS[SUMMARY_TOOL].input_schema()['properties']['broker']['enum']
 
-    assert ('babamul' in summary_enum) is enabled
+    # A switched-off broker stays a valid filter: its past deliveries remain.
+    assert 'babamul' in summary_enum
     for text in texts:
         assert ('Babamul' in text) is enabled, text[:80]
     assert any('Babamul account' in text for text in texts) is enabled
+
+
+@pytest.mark.parametrize('enabled', [False, True])
+def test_tool_text_names_pittgoogle_as_a_broker_only_when_enabled(enabled):
+    from chat_mcp.tools import TOOLS
+    from chat_mcp.views import instructions
+
+    with override_settings(PITTGOOGLE_ENABLED=enabled):
+        texts = [instructions()] + [tool.description() for tool in TOOLS.values()]
+        summary_enum = TOOLS[SUMMARY_TOOL].input_schema()['properties']['broker']['enum']
+
+    assert 'pittgoogle' in summary_enum
+    assert any('Pitt-Google' in text for text in texts) is enabled
 
 
 @pytest.mark.django_db(transaction=True)
