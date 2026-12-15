@@ -41,6 +41,13 @@ Launch the local deployment by navigating to the root directory of your repo clo
 docker compose -f docker/docker-compose.yaml up -d --build
 ```
 
+Two broker consumers are opt-in compose profiles, because each needs its own
+credentials. `--profile babamul` starts the Babamul consumer.
+`--profile pittgoogle` starts the Pitt-Google consumer, which needs a GCP key
+and creates a Pub/Sub subscription billed to that key's project. Set
+`BABAMUL_ENABLED=true` or `PITTGOOGLE_ENABLED=true` in `docker/.env` as well,
+so the web and celery services list that broker.
+
 ## Testing
 
 ## Virtual environment

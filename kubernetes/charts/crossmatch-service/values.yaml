@@ -73,7 +73,10 @@ broker_filter:
   min_diasource_reliability: "0.6"
 
 pittgoogle_consumer:
-  enabled: true
+  # Off by default: its Pub/Sub subscription is billed to our GCP project, and
+  # it needs the 'gcp-pittgoogle' secret. The same value sets PITTGOOGLE_ENABLED
+  # for the workloads that report broker lists, so they agree with the consumer.
+  enabled: false
   # Must be 1: the consumer attaches the SMT JS UDF to the Pub/Sub
   # subscription on every startup via update_subscription. Multi-replica
   # would race on subscription provisioning. See plan

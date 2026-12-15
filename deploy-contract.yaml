@@ -148,6 +148,14 @@ vars:
     source: secret
     secret: gcp-pittgoogle
     components: [pittgoogle-consumer]
+  # PITTGOOGLE_ENABLED is the one switch for Pitt-Google, as BABAMUL_ENABLED is
+  # for Babamul: it reaches every component that reports provenance or broker
+  # lists, so they agree with whether the consumer is deployed. With it off the
+  # pittgoogle-consumer is not rendered at all, so the env-contract checker must
+  # skip components absent from the render (docs/runbooks/pittgoogle-switch-off.md).
+  - name: PITTGOOGLE_ENABLED
+    source: plain
+    components: [pittgoogle-consumer, celery-worker, celery-beat, flower]
 
   # --- Babamul consumer ---
   # BABAMUL_ENABLED is the one switch for Babamul: it reaches every component

@@ -56,7 +56,7 @@ from api.guard import check_deadline, sql_phase
 from api.timeparse import parse_timestamp
 from core.log import get_logger
 from core.models import Alert, AlertDelivery, CatalogMatch, ObjectCrossmatchRecord
-from core.provenance import reliability_cuts
+from core.provenance import enabled_broker_names, supported_broker_names
 
 logger = get_logger(__name__)
 
@@ -364,8 +364,21 @@ def parse_window(params: Mapping[str, Any], now: datetime) -> SummaryWindow:
 
 
 def broker_names() -> list[str]:
-    """The broker identifiers, in reporting order (``core/provenance.py``)."""
-    return [cut['broker'] for cut in reliability_cuts()]
+    """Every broker a summary can count or filter on, in reporting order.
+
+    A switched-off broker stays here: its past deliveries are still counted
+    and ``broker=`` still selects them (``core/provenance.py``).
+    """
+    return supported_broker_names()
+
+
+def current_broker_names() -> list[str]:
+    """The brokers this cluster currently reads from, in reporting order.
+
+    Each is reported in per-broker counts even with no deliveries in the window;
+    a switched-off broker appears only for a window it delivered in.
+    """
+    return enabled_broker_names()
 
 
 def catalog_names() -> list[str]:
@@ -741,14 +754,21 @@ def _brokers(window_sql: str, params: list[Any]) -> dict[str, Any]:
         ''',
         params,
     )
-    counts = dict.fromkeys(broker_names(), 0)
+    supported = broker_names()
+    delivered = dict.fromkeys(supported, 0)
     multi = 0
     for brokers, count in rows:
         for broker in brokers:
-            if broker in counts:
-                counts[broker] += int(count)
+            if broker in delivered:
+                delivered[broker] += int(count)
         if len(brokers) > 1:
             multi += int(count)
+    current = set(current_broker_names())
+    counts = {
+        broker: total
+        for broker, total in delivered.items()
+        if broker in current or total > 0
+    }
     return {'objects': counts, 'multi_broker': multi}
 
 

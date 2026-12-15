@@ -139,7 +139,9 @@ def test_date_valued_as_of_is_emitted_as_iso_string():
 # --- per-broker reliability cuts (R20) ----------------------------------------
 
 
-@override_settings(MIN_DIASOURCE_RELIABILITY=0.75, **UNDECLARED)
+@override_settings(
+    PITTGOOGLE_ENABLED=True, MIN_DIASOURCE_RELIABILITY=0.75, **UNDECLARED
+)
 def test_pittgoogle_cut_is_enforced_by_service_setting():
     cut = _cut(provenance.service_provenance(), 'pittgoogle')
     assert cut == {
@@ -193,13 +195,96 @@ def test_declared_value_without_as_of_date_is_not_reported_as_declared():
     assert cut['min_reliability'] is None
 
 
-@override_settings(BABAMUL_ENABLED=False)
+@override_settings(PITTGOOGLE_ENABLED=True, BABAMUL_ENABLED=False)
 def test_every_broker_reported_once_in_fixed_order():
     brokers = [c['broker'] for c in provenance.service_provenance()['reliability_cuts']]
     assert brokers == ['antares', 'lasair', 'pittgoogle']
 
 
-@override_settings(BABAMUL_ENABLED=True, MIN_DIASOURCE_RELIABILITY=0.6, **UNDECLARED)
+@override_settings(PITTGOOGLE_ENABLED=False, BABAMUL_ENABLED=False)
+def test_disabled_switchable_brokers_are_not_reported_as_current():
+    brokers = [c['broker'] for c in provenance.service_provenance()['reliability_cuts']]
+    assert brokers == ['antares', 'lasair']
+
+
+@override_settings(PITTGOOGLE_ENABLED=False, BABAMUL_ENABLED=True)
+def test_babamul_is_reported_without_pittgoogle():
+    brokers = [c['broker'] for c in provenance.service_provenance()['reliability_cuts']]
+    assert brokers == ['antares', 'lasair', 'babamul']
+
+
+@pytest.mark.parametrize(
+    'pittgoogle, babamul',
+    [
+        (False, False),
+        (True, False),
+        (False, True),
+        (True, True),
+    ],
+)
+def test_supported_brokers_ignore_the_switches(pittgoogle, babamul):
+    with override_settings(PITTGOOGLE_ENABLED=pittgoogle, BABAMUL_ENABLED=babamul):
+        assert provenance.supported_broker_names() == [
+            'antares',
+            'lasair',
+            'pittgoogle',
+            'babamul',
+        ]
+
+
+@override_settings(PITTGOOGLE_ENABLED=True, BABAMUL_ENABLED=False)
+def test_enabled_brokers_follow_the_switches():
+    assert provenance.enabled_broker_names() == ['antares', 'lasair', 'pittgoogle']
+
+
+def test_enabling_pittgoogle_changes_the_provenance_content_hash():
+    from tasks.crossmatch import _provenance_content
+
+    with override_settings(PITTGOOGLE_ENABLED=False):
+        _, disabled_hash = _provenance_content()
+    with override_settings(PITTGOOGLE_ENABLED=True):
+        _, enabled_hash = _provenance_content()
+    assert enabled_hash != disabled_hash
+
+
+@pytest.mark.parametrize(
+    'raw, expected',
+    [
+        ('true', True),
+        ('1', True),
+        ('yes', True),
+        ('TRUE', True),
+        ('false', False),
+        ('0', False),
+        ('', False),
+        (None, False),
+    ],
+)
+def test_pittgoogle_switch_parses_like_babamuls(raw, expected):
+    env = {k: v for k, v in os.environ.items() if k != 'PITTGOOGLE_ENABLED'}
+    if raw is not None:
+        env['PITTGOOGLE_ENABLED'] = raw
+    result = subprocess.run(
+        [
+            sys.executable,
+            '-c',
+            'import project.settings as s; print(s.PITTGOOGLE_ENABLED)',
+        ],
+        cwd=APP_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == str(expected)
+
+
+@override_settings(
+    PITTGOOGLE_ENABLED=True,
+    BABAMUL_ENABLED=True,
+    MIN_DIASOURCE_RELIABILITY=0.6,
+    **UNDECLARED,
+)
 def test_enabled_babamul_is_reported_last_as_service_enforced():
     cuts = provenance.service_provenance()['reliability_cuts']
     assert [c['broker'] for c in cuts] == ['antares', 'lasair', 'pittgoogle', 'babamul']

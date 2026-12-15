@@ -49,6 +49,39 @@ def babamul_enabled() -> bool:
     return bool(settings.BABAMUL_ENABLED)
 
 
+def pittgoogle_enabled() -> bool:
+    """Whether Pitt-Google is a broker on this cluster (``PITTGOOGLE_ENABLED``)."""
+    return bool(settings.PITTGOOGLE_ENABLED)
+
+
+def _broker_enabled(broker: str) -> bool:
+    """Whether ``broker`` is a current broker; ANTARES and Lasair always are."""
+    switches = {'pittgoogle': pittgoogle_enabled, 'babamul': babamul_enabled}
+    switch = switches.get(broker)
+    return switch() if switch is not None else True
+
+
+def supported_broker_names() -> list[str]:
+    """Every broker the service can ingest from, in reporting order.
+
+    A switched-off broker is still supported: its past deliveries stay in the
+    database and stay visible in summaries and lookups.
+
+    Returns:
+        Broker identifiers as stored in ``AlertDelivery.broker``.
+    """
+    return [*_BROKER_ENFORCED, *_SERVICE_ENFORCED]
+
+
+def enabled_broker_names() -> list[str]:
+    """The brokers this cluster currently reads from, in reporting order.
+
+    Returns:
+        The supported brokers whose switch, if they have one, is on.
+    """
+    return [broker for broker in supported_broker_names() if _broker_enabled(broker)]
+
+
 def _json_float(value: Any) -> float | None:
     """Coerce a numeric setting to a finite ``float``, or ``None`` if unset.
 
@@ -160,13 +193,14 @@ def reliability_cuts() -> list[dict[str, Any]]:
     """The reliability cut per broker and where it is enforced (R20).
 
     Returns:
-        One entry per broker (``antares``, ``lasair``, ``pittgoogle``, and
-        ``babamul`` when ``BABAMUL_ENABLED``), each with ``broker``,
-        ``min_reliability``, ``enforced_by``, ``status``, and ``as_of``.
+        One entry per current broker (``antares``, ``lasair``, plus
+        ``pittgoogle`` and ``babamul`` when their switches are on), each with
+        ``broker``, ``min_reliability``, ``enforced_by``, ``status``, and
+        ``as_of``.
     """
     cuts = [_declared_cut(broker) for broker in _BROKER_ENFORCED]
     for broker in _SERVICE_ENFORCED:
-        if broker == 'babamul' and not babamul_enabled():
+        if not _broker_enabled(broker):
             continue
         cuts.append({
             'broker': broker,

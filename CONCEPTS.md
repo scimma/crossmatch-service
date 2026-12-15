@@ -38,6 +38,17 @@ whichever comes first — under low alert volume the timer is what closes it. On
 its Alerts become *queued*, then *matched* once the Batch's crossmatch completes; the
 *queued* state carries the recovery semantics described under Alert.
 
+### Provenance
+The record of the rules a crossmatch ran under (the match radius, the catalog releases
+searched, and each **Broker**'s reliability cut and who enforces it), stored with every
+object a **Batch** crossmatched, so a **Match** can be read against the rules that produced it.
+
+Provenance is read from the service's configuration when the Batch runs, not when its Alerts
+were ingested. Changing any of those settings, a Broker switch included, therefore applies to
+Alerts already ingested or queued: switching a Broker off before its queued Alerts are matched
+records them without that Broker's cut. Objects with no recorded provenance
+are shown a best-guess provenance built from the current configuration, labeled as such.
+
 ### Reliability
 The LSST real/bogus score for a detection: a 0-to-1 estimate of the probability that a
 diaSource is a genuine astrophysical transient rather than an imaging artifact. A
@@ -74,7 +85,10 @@ check that a Broker has gone silent, count Deliveries rather than Alerts.
 
 ### Broker
 An upstream service that delivers the Vera C. Rubin Observatory alert stream — ANTARES,
-Lasair, Pitt-Google, and Babamul (Babamul only on clusters where it is enabled).
+Lasair, Pitt-Google, and Babamul. Pitt-Google and Babamul are switched per cluster
+(`PITTGOOGLE_ENABLED`, `BABAMUL_ENABLED`). Only enabled Brokers are named as *current*
+Brokers: the Brokers page, the reliability cuts, the chat connector. A switched-off
+Broker's past **Deliveries** still count in summaries and lookups.
 Each Broker has its own ingestion and normalization path that
 maps its wire format onto the common Alert shape.
 

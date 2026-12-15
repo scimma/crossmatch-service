@@ -47,6 +47,7 @@ from api.summary import (
     WINDOW_PARAMS,
     broker_names,
     catalog_names,
+    current_broker_names,
     max_nights as summary_max_nights,
     parse_summary_params,
     summarize_window,
@@ -138,12 +139,15 @@ _BROKER_LABELS = {
 
 
 def _broker_labels() -> str:
-    """The brokers in reporting order, e.g. 'ANTARES, Lasair, Pitt-Google'."""
-    return ', '.join(_BROKER_LABELS.get(name, name) for name in broker_names())
+    """The current brokers in reporting order, e.g. 'ANTARES, Lasair, Pitt-Google'."""
+    return ', '.join(_BROKER_LABELS.get(name, name) for name in current_broker_names())
 
 
 def _broker_ids() -> str:
-    """The broker identifiers, e.g. 'antares, lasair or pittgoogle'."""
+    """Every broker identifier ``broker`` accepts, current or switched off.
+
+    E.g. 'antares, lasair, pittgoogle or babamul'.
+    """
     return join_names(broker_names(), 'or')
 
 #: What a tool's ``run`` returns: the projection, and counts for the log line.

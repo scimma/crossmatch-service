@@ -67,6 +67,23 @@ def test_seam_never_exposes_secret_settings():
         assert secret_value not in blob
 
 
+@pytest.mark.parametrize('pittgoogle, babamul, expected', [
+    (False, False, ['ANTARES', 'Lasair']),
+    (True, False, ['ANTARES', 'Lasair', 'Pitt-Google']),
+    (False, True, ['ANTARES', 'Lasair', 'Babamul']),
+    (True, True, ['ANTARES', 'Lasair', 'Pitt-Google', 'Babamul']),
+])
+def test_broker_rows_list_only_current_brokers(pittgoogle, babamul, expected):
+    with override_settings(PITTGOOGLE_ENABLED=pittgoogle, BABAMUL_ENABLED=babamul):
+        assert [row['name'] for row in config.brokers()] == expected
+
+
+@override_settings(PITTGOOGLE_ENABLED=True, PITTGOOGLE_TOPIC='lsst-alerts-json')
+def test_enabled_pittgoogle_row_shows_its_topic():
+    row = next(r for r in config.brokers() if r['name'] == 'Pitt-Google')
+    assert row['topic'] == 'lsst-alerts-json'
+
+
 @override_settings(HOPSKOTCH_TOPIC='')
 def test_empty_hopskotch_topic_is_not_configured():
     """Covers AE1/R12: empty topic -> NOT_CONFIGURED, not an empty string."""

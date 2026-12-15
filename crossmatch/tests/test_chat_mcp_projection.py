@@ -174,6 +174,31 @@ def test_ae1_tns_name_with_gaia_match_gives_status_matches_brokers_and_links():
     assert projection['truncated'] is False
 
 
+@pytest.mark.parametrize('enabled', [False, True])
+def test_coverage_names_pittgoogle_as_a_broker_only_when_enabled(enabled):
+    with override_settings(PITTGOOGLE_ENABLED=enabled):
+        coverage = project_coverage(
+            describe_service(),
+            service_status(database_ok=True, snapshot_epoch=timezone.now()),
+            latest_ingest=None,
+        )
+    text = coverage['does_not_answer']
+    assert any('Pitt-Google' in line for line in text) is enabled
+    assert any('Lasair, ANTARES' in line for line in text)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('enabled', [False, True])
+def test_lookup_reports_a_switched_off_broker_that_delivered(enabled):
+    oid = BASE_ID + 42
+    crossmatched(oid, 151.0, 2.0, brokers=('pittgoogle',))
+
+    with override_settings(PITTGOOGLE_ENABLED=enabled):
+        projection, _ = lookup([str(oid)])
+
+    assert projection['results'][0]['objects'][0]['brokers'] == ['pittgoogle']
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize('enabled', [False, True])
 def test_babamul_link_only_when_babamul_is_enabled(enabled):
