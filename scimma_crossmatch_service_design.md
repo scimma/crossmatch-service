@@ -106,7 +106,7 @@ Three independent ingest services consume from separate broker streams and write
 - Records the delivery in `alert_deliveries` (broker=`'lasair'`).
 - Enqueues a `crossmatch_alert` Celery task **only if the UPSERT created a new row** (i.e., another broker has not already delivered the same alert).
 
-**B3. Pitt-Google Ingest Service**
+**B3. Pitt-Google Ingest Service** (enabled per cluster by `PITTGOOGLE_ENABLED`; off by default, since its Pub/Sub subscription is billed to our GCP project)
 - Subscribes to the Pitt-Google `lsst-alerts-json` topic via Google Cloud Pub/Sub.
 - Uses a server-side attribute filter (`attributes:diaObject_diaObjectId`) to drop alerts without a diaObjectId.
 - **Applies the broker filter standard (§2.2) server-side via a Pub/Sub Single Message Transform (SMT) JavaScript UDF**, attached to the subscription via `pittgoogle.pubsub.Subscription.touch(smt_javascript_udf=...)`. The UDF reads `data.diaSource.reliability` from the JSON payload; messages with `reliability < MIN_DIASOURCE_RELIABILITY` or with missing/null reliability are dropped before delivery to our subscriber. The threshold is interpolated from `MIN_DIASOURCE_RELIABILITY` into the UDF source at subscription-touch time.

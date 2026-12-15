@@ -14,6 +14,15 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Added
+
+- Pitt-Google is now a per-cluster choice, switched by `PITTGOOGLE_ENABLED` and off by default, because its Google Cloud Pub/Sub subscription is billed to our project. In the chart, `pittgoogle_consumer.enabled` (now `false` by default) controls both whether the consumer runs and the switch, as `babamul_consumer.enabled` does for Babamul. With it off, the Brokers page, the reliability cuts in service provenance, and the chat connector stop naming Pitt-Google as a current broker. `docs/runbooks/pittgoogle-switch-off.md` gives the gitops and GCP steps to switch it off on a cluster and delete its subscription, and to switch it back on.
+
+### Changed
+
+- A switched-off broker's past deliveries stay visible. `/api/summary` and the chat summary tool count every current broker, plus any switched-off broker that delivered in the window, and `broker=` accepts every supported broker. This applies to Babamul too: previously a disabled Babamul dropped out of summaries and was rejected as a filter. The OpenAPI summary schema requires only the current brokers.
+- The local compose Pitt-Google consumer now starts only with `--profile pittgoogle`, so a plain `docker compose up` no longer creates a Pub/Sub subscription.
+
 ## [0.23.0] - 2026-12-13
 
 ### Added

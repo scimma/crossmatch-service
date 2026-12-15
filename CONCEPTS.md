@@ -74,7 +74,10 @@ check that a Broker has gone silent, count Deliveries rather than Alerts.
 
 ### Broker
 An upstream service that delivers the Vera C. Rubin Observatory alert stream — ANTARES,
-Lasair, Pitt-Google, and Babamul (Babamul only on clusters where it is enabled).
+Lasair, Pitt-Google, and Babamul. Pitt-Google and Babamul are switched per cluster
+(`PITTGOOGLE_ENABLED`, `BABAMUL_ENABLED`). Only enabled Brokers are named as *current*
+Brokers: the Brokers page, the reliability cuts, the chat connector. A switched-off
+Broker's past **Deliveries** still count in summaries and lookups.
 Each Broker has its own ingestion and normalization path that
 maps its wire format onto the common Alert shape.
 
