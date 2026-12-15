@@ -1,6 +1,7 @@
 """Shared alert ingest helper used by all broker consumers."""
 
 from django.db import close_old_connections, connection
+from django.db.models import Q
 
 from core.models import Alert, AlertDelivery
 from core.healpix import radec_to_ipix
@@ -23,6 +24,8 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
         lsst_diaObject_diaObjectId, ra_deg, dec_deg,
         lsst_diaSource_diaSourceId, event_time, event_time_basis, reliability,
         payload (event_time_basis may be absent, which stores NULL)
+        detection_count (optional; the broker's count of the object's
+        detections, stored on the delivery and raised on re-delivery)
 
     Read-model columns are populated first-seen: ``reliability`` (the broker's
     real/bogus score, or None when absent) and ``healpix_ipix`` (derived from
@@ -65,11 +68,20 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
                 status=Alert.Status.INGESTED,
             ),
         )
-    _, created = AlertDelivery.objects.get_or_create(
+    detection_count = canonical.get('detection_count')
+    delivery, created = AlertDelivery.objects.get_or_create(
         alert=alert_obj,
         broker=broker,
+        defaults={'detection_count': detection_count},
     )
     if not created:
+        # Raise the stored count when a re-delivery carries a larger one; a
+        # lower or missing count never lowers or clears it. The conditional
+        # UPDATE is atomic, so concurrent consumers cannot lower the value.
+        if detection_count is not None:
+            AlertDelivery.objects.filter(pk=delivery.pk).filter(
+                Q(detection_count__isnull=True) | Q(detection_count__lt=detection_count)
+            ).update(detection_count=detection_count)
         logger.info(
             'alert already delivered by this broker, skipping',
             alert_id=alert_id,

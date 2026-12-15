@@ -162,6 +162,7 @@ def normalize_antares(
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': raw_alert.get('lsst_diaSource_reliability'),
+        'detection_count': _count(raw_alert.get('lsst_diaObject_nDiaSources')),
         'payload': raw_alert,
     }
 
@@ -241,6 +242,7 @@ def normalize_pittgoogle(alert) -> dict:
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': dia_source.get('reliability'),
+        'detection_count': _count(dia_object.get('nDiaSources')),
         'payload': payload,
     }
 
@@ -267,6 +269,22 @@ def passes_reliability_cut(reliability, threshold: float) -> bool:
     if isinstance(reliability, bool) or not isinstance(reliability, (int, float)):
         return False
     return math.isfinite(reliability) and reliability >= threshold
+
+
+def _count(value) -> int | None:
+    """Coerce a broker-supplied detection count to a non-negative int.
+
+    Args:
+        value: The raw count from a broker payload, of any type.
+
+    Returns:
+        The count as an int, or None when absent or not a whole number.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if value != value or value in (float('inf'), float('-inf')) or value < 0:
+        return None
+    return int(value)
 
 
 def _finite(value) -> float | None:
@@ -348,6 +366,8 @@ def normalize_babamul(record: dict, topic: str) -> dict | None:
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': _finite(candidate.get('reliability')),
+        # Previous detections plus the triggering one; unknown without a list.
+        'detection_count': len(history) + 1 if isinstance(history, list) else None,
         'payload': {
             'objectId': record.get('objectId', record.get('object_id')),
             'candid': record.get('candid', record.get('_id')),
