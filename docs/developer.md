@@ -126,7 +126,11 @@ Rolling a new catalog out (the Euclid catalogs are the worked example):
    Fields, so the DEV night reads few of Wide's large (about 1 GiB) partitions.
    Repeat step 3 the first time PROD batches contain alerts in Wide-only coverage.
    If Wide threatens the time limits, set `EUCLID_DR1_MER_WIDE_ENABLED=false` in
-   the PROD gitops values while the cause is investigated.
+   the PROD gitops values while the cause is investigated. The same goes for
+   Euclid Wide Mode, whose fields Rubin has barely reached: LSDB reads whole
+   partitions, so repeat step 3 the first time a PROD batch holds an alert inside
+   any Wide Mode partition (one large one sits near RA 0, Dec -35), and switch it
+   off with `EUCLID_DR1_MER_WIDE_MODE_ENABLED=false` if needed.
 6. The App dashboard's "matches / alert" panel counts matches, not objects, so it
    rises once a catalog keeps several sources per alert.
 
