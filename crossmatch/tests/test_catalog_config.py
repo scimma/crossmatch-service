@@ -441,3 +441,122 @@ def test_unparseable_roman_rapid_rally_switch_is_refused():
     assert result.returncode != 0
     assert "ImproperlyConfigured" in result.stderr
     assert "ROMAN_RAPID_RALLY_ENABLED" in result.stderr
+
+
+# --- Euclid DR1 MER Deep Mode and Wide Mode ----------------------------------------
+
+EUCLID_MODES = {
+    "euclid_dr1_mer_deep_mode": (
+        "EUCLID_DR1_MER_DEEP_MODE",
+        "Euclid DR1 MER Deep Mode",
+        "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/"
+        "mer_catalogue_deep_mode",
+        "https://doi.org/10.26131/IRSA676",
+    ),
+    "euclid_dr1_mer_wide_mode": (
+        "EUCLID_DR1_MER_WIDE_MODE",
+        "Euclid DR1 MER Wide Mode",
+        "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/"
+        "mer_catalogue_wide_mode",
+        "https://doi.org/10.26131/IRSA674",
+    ),
+}
+
+
+def _euclid_mode_settings(env: dict) -> subprocess.CompletedProcess:
+    """Import settings with ``env`` applied and the Mode switches otherwise unset."""
+    code = (
+        "import json, project.settings as s; "
+        "print(json.dumps(s.CROSSMATCH_CATALOGS))"
+    )
+    base = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("EUCLID_DR1_MER_DEEP_MODE_", "EUCLID_DR1_MER_WIDE_MODE_"))
+    }
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=APP_ROOT,
+        env={**base, **env},
+        capture_output=True,
+        text=True,
+    )
+
+
+def _euclid_modes_on(env: dict | None = None) -> list[dict]:
+    result = _euclid_mode_settings(
+        env
+        if env is not None
+        else {
+            "EUCLID_DR1_MER_DEEP_MODE_ENABLED": "true",
+            "EUCLID_DR1_MER_WIDE_MODE_ENABLED": "true",
+        }
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_euclid_mode_catalogs_are_off_by_default():
+    names = [c["name"] for c in _euclid_modes_on({})]
+    assert not set(EUCLID_MODES) & set(names)
+    assert {"euclid_dr1_mer_deep", "euclid_dr1_mer_wide"} <= set(names)
+
+
+def test_euclid_mode_catalogs_switched_on_follow_wide_and_precede_roman():
+    catalogs = _euclid_modes_on(
+        {
+            "EUCLID_DR1_MER_DEEP_MODE_ENABLED": "true",
+            "EUCLID_DR1_MER_WIDE_MODE_ENABLED": "true",
+            "ROMAN_RAPID_RALLY_ENABLED": "true",
+        }
+    )
+    names = [c["name"] for c in catalogs]
+    start = names.index("euclid_dr1_mer_wide") + 1
+    assert names[start : start + 3] == [
+        "euclid_dr1_mer_deep_mode",
+        "euclid_dr1_mer_wide_mode",
+        "roman_rapid_rally",
+    ]
+
+
+def test_euclid_mode_catalogs_match_like_the_other_euclid_catalogs():
+    catalogs = {c["name"]: c for c in _euclid_modes_on()}
+    deep = catalogs["euclid_dr1_mer_deep"]
+    for name, (_, release, url, _) in EUCLID_MODES.items():
+        cat = catalogs[name]
+        assert cat["hats_url"] == url, name
+        assert cat["release"] == release, name
+        assert cat["footprint_moc_order"] == 8, name
+        assert (cat["match_mode"], cat["max_matches"]) == ("all", 10), name
+        assert (cat["source_id_column"], cat["ra_column"], cat["dec_column"]) == (
+            "object_id",
+            "ra",
+            "dec",
+        ), name
+        assert cat["payload_columns"] == deep["payload_columns"], name
+        assert cat["key_columns"] == deep["key_columns"], name
+        assert cat["filter_columns"] == {}, name
+
+
+def test_euclid_mode_catalogs_link_their_own_doi_in_the_shared_credit():
+    catalogs = {c["name"]: c for c in _euclid_modes_on()}
+    deep_credit = catalogs["euclid_dr1_mer_deep"]["credit"]
+    for name, (_, _, _, doi) in EUCLID_MODES.items():
+        credit = catalogs[name]["credit"]
+        assert credit["text"] == deep_credit["text"], name
+        assert credit["url"] == doi, name
+    assert deep_credit["url"].startswith("https://www.cosmos.esa.int/")
+
+
+def test_each_euclid_mode_catalog_switches_on_alone():
+    for name, (prefix, _, _, _) in EUCLID_MODES.items():
+        names = [c["name"] for c in _euclid_modes_on({f"{prefix}_ENABLED": "true"})]
+        assert name in names
+        assert not (set(EUCLID_MODES) - {name}) & set(names)
+
+
+def test_unparseable_euclid_mode_switch_is_refused():
+    result = _euclid_mode_settings({"EUCLID_DR1_MER_WIDE_MODE_ENABLED": "maybe"})
+    assert result.returncode != 0
+    assert "ImproperlyConfigured" in result.stderr
+    assert "EUCLID_DR1_MER_WIDE_MODE_ENABLED" in result.stderr

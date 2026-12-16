@@ -214,6 +214,14 @@
   value: {{ .Values.crossmatch.euclid_dr1_mer_deep_enabled | quote }}
 - name: EUCLID_DR1_MER_WIDE_ENABLED
   value: {{ .Values.crossmatch.euclid_dr1_mer_wide_enabled | quote }}
+- name: EUCLID_DR1_MER_DEEP_MODE_HATS_URL
+  value: {{ .Values.crossmatch.euclid_dr1_mer_deep_mode_hats_url | quote }}
+- name: EUCLID_DR1_MER_WIDE_MODE_HATS_URL
+  value: {{ .Values.crossmatch.euclid_dr1_mer_wide_mode_hats_url | quote }}
+- name: EUCLID_DR1_MER_DEEP_MODE_ENABLED
+  value: {{ .Values.crossmatch.euclid_dr1_mer_deep_mode_enabled | quote }}
+- name: EUCLID_DR1_MER_WIDE_MODE_ENABLED
+  value: {{ .Values.crossmatch.euclid_dr1_mer_wide_mode_enabled | quote }}
 - name: GAIA_DR4_HATS_URL
   value: {{ .Values.crossmatch.gaia_dr4_hats_url | quote }}
 - name: GAIA_DR4_ENABLED

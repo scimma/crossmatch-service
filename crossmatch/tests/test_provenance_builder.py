@@ -577,3 +577,34 @@ def test_fink_fetch_size_is_an_integer_setting():
         )
         == '524288'
     )
+
+
+def test_euclid_mode_releases_are_recorded_after_euclid_wide_when_in_service():
+    from tests.euclid_mer_modes import catalogs_with_euclid_mer_modes
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_euclid_mer_modes()):
+        entries = provenance.catalog_releases()
+
+    names = [e['name'] for e in entries]
+    start = names.index('euclid_dr1_mer_wide') + 1
+    assert entries[start : start + 2] == [
+        {
+            'name': 'euclid_dr1_mer_deep_mode',
+            'release': 'Euclid DR1 MER Deep Mode',
+            'match_mode': 'all',
+            'max_matches': 10,
+        },
+        {
+            'name': 'euclid_dr1_mer_wide_mode',
+            'release': 'Euclid DR1 MER Wide Mode',
+            'match_mode': 'all',
+            'max_matches': 10,
+        },
+    ]
+
+
+def test_euclid_mode_releases_are_not_recorded_by_default():
+    names = [e['name'] for e in provenance.catalog_releases()]
+
+    assert 'euclid_dr1_mer_deep_mode' not in names
+    assert 'euclid_dr1_mer_wide_mode' not in names

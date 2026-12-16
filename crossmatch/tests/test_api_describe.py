@@ -389,3 +389,33 @@ def test_roman_rapid_rally_absent_from_describe_by_default(client):
     body = client.get(DESCRIBE).json()
 
     assert 'roman_rapid_rally' not in [c['name'] for c in body['catalogs']]
+
+
+# --- Euclid DR1 MER Deep Mode and Wide Mode ---------------------------------------
+
+
+def test_euclid_mode_catalogs_are_described_when_in_service(client, openapi_validate):
+    from tests.euclid_mer_modes import catalogs_with_euclid_mer_modes
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_euclid_mer_modes()):
+        resp = client.get(DESCRIBE)
+
+    assert resp.status_code == 200
+    body = resp.json()
+    for name, release in (
+        ('euclid_dr1_mer_deep_mode', 'Euclid DR1 MER Deep Mode'),
+        ('euclid_dr1_mer_wide_mode', 'Euclid DR1 MER Wide Mode'),
+    ):
+        cat = _catalog(body, name)
+        assert cat['release'] == release
+        assert cat['match_mode'] == 'all'
+        assert cat['catalog_source_id']['column'] == 'object_id'
+        assert cat['coverage_map']['footprint_moc_order'] == 8
+    openapi_validate('describe_service', 200, body)
+
+
+def test_euclid_mode_catalogs_absent_from_describe_by_default(client):
+    names = [c['name'] for c in client.get(DESCRIBE).json()['catalogs']]
+
+    assert 'euclid_dr1_mer_deep_mode' not in names
+    assert 'euclid_dr1_mer_wide_mode' not in names
