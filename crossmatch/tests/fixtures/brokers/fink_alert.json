@@ -1,0 +1,126 @@
+{
+  "diaSourceId": 171202760056766576,
+  "diaSource": {
+    "diaSourceId": 171202760056766576,
+    "visit": 2026111200026,
+    "detector": 56,
+    "diaObjectId": 171198362438074455,
+    "ssObjectId": 0,
+    "midpointMjdTai": 61357.017210558086,
+    "ra": 346.96406047275656,
+    "raErr": 9.025245162774809e-06,
+    "dec": -9.3844905112742,
+    "decErr": 6.3991792558226734e-06,
+    "band": "i",
+    "psfFlux": 4653.4990234375,
+    "psfFluxErr": 394.4364318847656,
+    "snr": 11.370648384094238,
+    "extendedness": 0.9059985280036926,
+    "reliability": 0.588787317276001,
+    "reliabilityVersion": "0.3",
+    "isDipole": false
+  },
+  "diaObject": {
+    "diaObjectId": 171198362438074455,
+    "ra": 346.96406166232345,
+    "dec": -9.384485462211998,
+    "firstDiaSourceMjdTai": 61356.01492125496,
+    "lastDiaSourceMjdTai": 61357.017210558086,
+    "nDiaSources": 5
+  },
+  "prvDiaSources": [
+    {
+      "diaSourceId": 171198362438074455,
+      "diaObjectId": 171198362438074455,
+      "midpointMjdTai": 61356.01492125496,
+      "ra": 346.9640704746576,
+      "dec": -9.384517714215617,
+      "band": "i",
+      "psfFlux": 3297.8388671875,
+      "psfFluxErr": 438.0997009277344,
+      "reliability": 0.515691876411438
+    },
+    {
+      "diaSourceId": 171198362706509882,
+      "diaObjectId": 171198362438074455,
+      "midpointMjdTai": 61356.01581365919,
+      "ra": 346.9640700057382,
+      "dec": -9.384489572940812,
+      "band": "i",
+      "psfFlux": 4047.524169921875,
+      "psfFluxErr": 403.1520690917969,
+      "reliability": 0.5540667772293091
+    },
+    {
+      "diaSourceId": 171198363354005613,
+      "diaObjectId": 171198362438074455,
+      "midpointMjdTai": 61356.018018977426,
+      "ra": 346.964072861927,
+      "dec": -9.384452984748501,
+      "band": "i",
+      "psfFlux": 4289.11474609375,
+      "psfFluxErr": 411.46722412109375,
+      "reliability": 0.6423861384391785
+    },
+    {
+      "diaSourceId": 171198363486650389,
+      "diaObjectId": 171198362438074455,
+      "midpointMjdTai": 61356.018441700304,
+      "ra": 346.9640423540048,
+      "dec": -9.384483180948799,
+      "band": "i",
+      "psfFlux": 4020.06982421875,
+      "psfFluxErr": 413.00482177734375,
+      "reliability": 0.531135082244873
+    }
+  ],
+  "prvDiaForcedSources": [
+    {
+      "diaForcedSourceId": 171198363354005515,
+      "diaObjectId": 171198362438074455,
+      "midpointMjdTai": 61356.018018977426,
+      "ra": 346.96407216996465,
+      "dec": -9.384472341306331,
+      "band": "i",
+      "psfFlux": 4403.13525390625,
+      "psfFluxErr": 426.75885009765625
+    },
+    {
+      "diaForcedSourceId": 171198363486650379,
+      "diaObjectId": 171198362438074455,
+      "midpointMjdTai": 61356.018441700304,
+      "ra": 346.96405864552844,
+      "dec": -9.384490982507588,
+      "band": "i",
+      "psfFlux": 4125.48583984375,
+      "psfFluxErr": 428.4220275878906
+    }
+  ],
+  "clf": {
+    "cats_class": 11,
+    "cats_score": 0.9667723178863525,
+    "earlySNIa_score": -1.0,
+    "elephant_kstest_science": null,
+    "elephant_kstest_template": null,
+    "snnSnVsOthers_score": 0.7723057866096497
+  },
+  "pred": {
+    "is_cataloged": false,
+    "is_first": false,
+    "is_sso": false,
+    "main_label_classifier": 11,
+    "main_label_crossmatch": "Fail"
+  },
+  "xm": {
+    "gaiadr3_DR3Name": "Fail",
+    "simbad_otype": "Fail",
+    "tns_fullname": null,
+    "tns_type": null,
+    "legacydr8_zphot": null
+  },
+  "lsst_schema_version": "lsst.v11_2",
+  "fink_broker_version": "5.0rc0",
+  "fink_science_version": "9.5.0",
+  "publisher": "Fink",
+  "brokerIngestMjd": 61357.01869584441
+}

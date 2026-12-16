@@ -428,3 +428,89 @@ def test_babamul_joins_alert_another_broker_created():
     assert set(AlertDelivery.objects.filter(alert=alert).values_list("broker", flat=True)) == {
         "lasair", "babamul",
     }
+
+
+# ── Detection count per delivery ─────────────────────────────────────────────
+
+
+def test_antares_detection_count_from_ndiasources():
+    raw = _antares_raw()
+    raw["lsst_diaObject_nDiaSources"] = 4
+    assert normalize_antares(raw)["detection_count"] == 4
+    assert normalize_antares(_antares_raw()).get("detection_count") is None
+
+
+def test_pittgoogle_detection_count_from_diaobject():
+    payload = _pittgoogle_payload()
+    payload["diaObject"]["nDiaSources"] = 3
+    assert normalize_pittgoogle(_PittGoogleAlert(payload))["detection_count"] == 3
+    assert (
+        normalize_pittgoogle(_PittGoogleAlert(_pittgoogle_payload())).get(
+            "detection_count"
+        )
+        is None
+    )
+
+
+def test_lasair_sets_no_detection_count():
+    assert normalize_lasair(_lasair_raw()).get("detection_count") is None
+
+
+def test_babamul_detection_count_is_previous_detections_plus_one():
+    # The fixture carries two prv_candidates.
+    canonical = normalize_babamul(fixture_record(), _BABAMUL_TOPIC)
+    assert canonical["detection_count"] == 3
+    record = fixture_record()
+    record["prv_candidates"] = []
+    assert normalize_babamul(record, _BABAMUL_TOPIC)["detection_count"] == 1
+    record["prv_candidates"] = None
+    assert normalize_babamul(record, _BABAMUL_TOPIC).get("detection_count") is None
+
+
+@pytest.mark.django_db
+def test_detection_count_stored_and_raised_on_redelivery():
+    canonical = _canonical(dia_id=9_600_000_001)
+    canonical["detection_count"] = 1
+    assert ingest_alert(canonical, "antares") is True
+    delivery = AlertDelivery.objects.get(broker="antares")
+    assert delivery.detection_count == 1
+
+    canonical["detection_count"] = 3
+    assert ingest_alert(canonical, "antares") is False
+    delivery.refresh_from_db()
+    assert delivery.detection_count == 3
+
+
+@pytest.mark.django_db
+def test_detection_count_not_lowered_or_cleared_on_redelivery():
+    canonical = _canonical(dia_id=9_600_000_011)
+    canonical["detection_count"] = 3
+    ingest_alert(canonical, "antares")
+    canonical["detection_count"] = 2
+    assert ingest_alert(canonical, "antares") is False
+    canonical["detection_count"] = None
+    assert ingest_alert(canonical, "antares") is False
+    del canonical["detection_count"]
+    assert ingest_alert(canonical, "antares") is False
+    assert AlertDelivery.objects.get(broker="antares").detection_count == 3
+
+
+@pytest.mark.django_db
+def test_detection_count_filled_when_first_delivery_had_none():
+    canonical = _canonical(dia_id=9_600_000_021)
+    assert ingest_alert(canonical, "babamul") is True
+    assert AlertDelivery.objects.get(broker="babamul").detection_count is None
+    canonical["detection_count"] = 2
+    assert ingest_alert(canonical, "babamul") is False
+    assert AlertDelivery.objects.get(broker="babamul").detection_count == 2
+
+
+@pytest.mark.django_db
+def test_detection_count_is_per_broker():
+    canonical = _canonical(dia_id=9_600_000_031)
+    canonical["detection_count"] = 5
+    ingest_alert(canonical, "antares")
+    canonical["detection_count"] = None
+    ingest_alert(canonical, "lasair")
+    counts = dict(AlertDelivery.objects.values_list("broker", "detection_count"))
+    assert counts == {"antares": 5, "lasair": None}

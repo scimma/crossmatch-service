@@ -217,6 +217,19 @@ def test_brokers_page_lists_babamul_and_its_topics_when_enabled(client):
         assert f'<code>{topic}</code>' in body
 
 
+@override_settings(FINK_ENABLED=False)
+def test_brokers_page_omits_fink_when_disabled(client):
+    body = client.get(reverse('web:brokers')).content.decode()
+    assert 'Fink' not in body
+
+
+@override_settings(FINK_ENABLED=True, FINK_TOPIC='fink_remove_unlikely_transients_lsst')
+def test_brokers_page_lists_fink_and_its_topic_when_enabled(client):
+    body = client.get(reverse('web:brokers')).content.decode()
+    assert 'Fink' in body
+    assert '<code>fink_remove_unlikely_transients_lsst</code>' in body
+
+
 def test_brokers_table_is_accessible(client):
     """The broker/topic table has scoped headers and a caption (R7)."""
     body = client.get(reverse('web:brokers')).content.decode()

@@ -176,6 +176,51 @@ services:
     volumes:
       - ../crossmatch:/opt/crossmatch
 
+  fink-consumer:
+    image: 585193511743.dkr.ecr.us-west-2.amazonaws.com/scimma/crossmatch-service:dev
+    platform: linux/x86_64
+    # Opt-in: needs Fink livestream credentials. Start with --profile fink.
+    profiles:
+      - fink
+    networks:
+      - internal
+    build:
+      context: ../crossmatch
+      dockerfile: ../docker/Dockerfile
+      args:
+        UID: "${USERID:-1000}"
+    command: bash entrypoints/run_fink_ingest.sh
+    environment:
+      DJANGO_DEBUG: "${DJANGO_DEBUG:-true}"
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      DEV_MODE: "${DEV_MODE:-true}"
+      # Django base configuration
+      DJANGO_SUPERUSER_PASSWORD: "${DJANGO_SUPERUSER_PASSWORD:-password}"
+      DJANGO_SUPERUSER_USERNAME: "${DJANGO_SUPERUSER_USERNAME:-admin}"
+      DJANGO_SUPERUSER_EMAIL: "${DJANGO_SUPERUSER_EMAIL:-test@example.com}"
+      # Django database configuration
+      DATABASE_HOST: "${DATABASE_HOST:-django-db}"
+      DATABASE_PORT: "${DATABASE_PORT:-5432}"
+      DATABASE_DB: "${DATABASE_DB:-scimma_crossmatch_service}"
+      DATABASE_USER: "${DATABASE_USER:-crossmatch_service_admin}"
+      DATABASE_PASSWORD: "${DATABASE_PASSWORD:-password}"
+      VALKEY_SERVICE: "${VALKEY_SERVICE:-redis}"
+      VALKEY_PORT: "${VALKEY_PORT:-6379}"
+      APP_ROOT_DIR: "${APP_ROOT_DIR:-/opt}"
+      # Fink broker configuration
+      FINK_ENABLED: "${FINK_ENABLED:-false}"
+      FINK_KAFKA_SERVER: "${FINK_KAFKA_SERVER:-}"
+      # The group id is Fink's login identity; it must match the registration.
+      FINK_GROUP_ID: "${FINK_GROUP_ID:-}"
+      FINK_USERNAME: "${FINK_USERNAME:-}"
+      FINK_TOPIC: "${FINK_TOPIC:-fink_remove_unlikely_transients_lsst}"
+      FINK_MAX_PARTITION_FETCH_BYTES: "${FINK_MAX_PARTITION_FETCH_BYTES:-1048576}"
+      FINK_OBJECT_URL_TEMPLATE: "${FINK_OBJECT_URL_TEMPLATE:-}"
+      # The service applies its own reliability cut to Fink's alerts.
+      MIN_DIASOURCE_RELIABILITY: "${MIN_DIASOURCE_RELIABILITY:-0.6}"
+    volumes:
+      - ../crossmatch:/opt/crossmatch
+
   celery-worker:
     image: 585193511743.dkr.ecr.us-west-2.amazonaws.com/scimma/crossmatch-service:dev
     platform: linux/x86_64
@@ -207,6 +252,7 @@ services:
     environment:
       # One switch for Babamul everywhere it is named (provenance, brokers).
       BABAMUL_ENABLED: "${BABAMUL_ENABLED:-false}"
+      FINK_ENABLED: "${FINK_ENABLED:-false}"
       PITTGOOGLE_ENABLED: "${PITTGOOGLE_ENABLED:-false}"
       # Dev environment settings
       DJANGO_DEBUG: "${DJANGO_DEBUG:-true}"
@@ -279,6 +325,7 @@ services:
     environment:
       # One switch for Babamul everywhere it is named (provenance, brokers).
       BABAMUL_ENABLED: "${BABAMUL_ENABLED:-false}"
+      FINK_ENABLED: "${FINK_ENABLED:-false}"
       PITTGOOGLE_ENABLED: "${PITTGOOGLE_ENABLED:-false}"
       DJANGO_DEBUG: "${DJANGO_DEBUG:-true}"
       DEV_MODE: "${DEV_MODE:-true}" # Enable Django dev server instead of uvicorn
@@ -325,6 +372,7 @@ services:
     environment:
       # One switch for Babamul everywhere it is named (provenance, brokers).
       BABAMUL_ENABLED: "${BABAMUL_ENABLED:-false}"
+      FINK_ENABLED: "${FINK_ENABLED:-false}"
       PITTGOOGLE_ENABLED: "${PITTGOOGLE_ENABLED:-false}"
       # Message broker configuration
       VALKEY_SERVICE: "${VALKEY_SERVICE:-redis}"
@@ -357,6 +405,7 @@ services:
     environment:
       # One switch for Babamul everywhere it is named (provenance, brokers).
       BABAMUL_ENABLED: "${BABAMUL_ENABLED:-false}"
+      FINK_ENABLED: "${FINK_ENABLED:-false}"
       PITTGOOGLE_ENABLED: "${PITTGOOGLE_ENABLED:-false}"
       # Public frontend runs like prod (no debug settings dump). ALLOWED_HOSTS
       # default already includes localhost/127.0.0.1 for local access.

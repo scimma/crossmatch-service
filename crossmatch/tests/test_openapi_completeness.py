@@ -321,3 +321,29 @@ def test_provenance_description_states_the_reliability_cuts(client):
     for cut in ('antares', 'lasair', 'pittgoogle'):
         assert cut in text
     assert str(settings.MIN_DIASOURCE_RELIABILITY) in text
+
+
+def _summary_broker_schema(doc: dict[str, Any]) -> dict[str, Any]:
+    return doc['components']['schemas']['SummaryResponse']['properties']['brokers'][
+        'properties'
+    ]['objects']
+
+
+def _summary_broker_filter_enum(doc: dict[str, Any]) -> list[Any]:
+    return doc['components']['schemas']['SummaryResponse']['properties']['filters'][
+        'properties'
+    ]['broker']['enum']
+
+
+@pytest.mark.parametrize('enabled', [False, True])
+def test_summary_schema_requires_fink_counts_only_while_fink_is_enabled(
+    client, enabled
+):
+    with override_settings(FINK_ENABLED=enabled):
+        doc = _document(client)
+
+    objects = _summary_broker_schema(doc)
+    # Past deliveries stay countable and filterable whether or not Fink is on.
+    assert 'fink' in objects['properties']
+    assert ('fink' in objects['required']) is enabled
+    assert 'fink' in _summary_broker_filter_enum(doc)

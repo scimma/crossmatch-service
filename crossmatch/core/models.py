@@ -133,9 +133,10 @@ class AlertDelivery(models.Model):
         on_delete=models.CASCADE,
         db_column='lsst_diaobject_diaobjectid',
     )
-    # 'antares' | 'lasair' | 'pittgoogle' | 'babamul'
+    # 'antares' | 'lasair' | 'pittgoogle' | 'babamul' | 'fink'
     broker = models.TextField(null=False)
     ingest_time = models.DateTimeField(null=False, auto_now_add=True)
+    detection_count = models.IntegerField(null=True)
 
     class Meta:
         db_table = 'alert_deliveries'

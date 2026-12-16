@@ -162,6 +162,7 @@ def normalize_antares(
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': raw_alert.get('lsst_diaSource_reliability'),
+        'detection_count': _count(raw_alert.get('lsst_diaObject_nDiaSources')),
         'payload': raw_alert,
     }
 
@@ -192,6 +193,45 @@ def _source_mjd(source: dict) -> float | None:
     return _mjd(source.get('midpointMjdTai') or source.get('midPointTai'))
 
 
+def _lsst_event_time(
+    dia_object: dict, dia_source: dict, history
+) -> tuple[datetime, str]:
+    """Best-available first-detection time for an LSST-layout alert.
+
+    diaObject.firstDiaSourceMjdTai (first_detection), else the earliest
+    midpoint over the previous diaSources and the diaSource when the history
+    holds any usable entry (first_detection), else the diaSource midpoint
+    (later_detection), else now (ingest_time). Malformed history falls
+    through to the next source rather than raising.
+
+    Args:
+        dia_object: The alert's diaObject, or an empty dict when absent.
+        dia_source: The triggering diaSource.
+        history: The alert's prvDiaSources, as received.
+
+    Returns:
+        The event time and its basis.
+    """
+    source_mjd = _source_mjd(dia_source)
+    history_mjds = []
+    if isinstance(history, list):
+        for entry in history:
+            if isinstance(entry, dict):
+                mjd = _source_mjd(entry)
+                if mjd is not None:
+                    history_mjds.append(mjd)
+
+    object_first_mjd = _mjd(dia_object.get('firstDiaSourceMjdTai'))
+    if object_first_mjd is not None:
+        return _mjd_to_datetime(object_first_mjd), Basis.FIRST_DETECTION
+    if history_mjds:
+        earliest = min(history_mjds + ([source_mjd] if source_mjd is not None else []))
+        return _mjd_to_datetime(earliest), Basis.FIRST_DETECTION
+    if source_mjd is not None:
+        return _mjd_to_datetime(source_mjd), Basis.LATER_DETECTION
+    return datetime.now(tz=timezone.utc), Basis.INGEST_TIME
+
+
 def normalize_pittgoogle(alert) -> dict:
     """Normalize a Pitt-Google alert to the internal canonical format.
 
@@ -212,26 +252,9 @@ def normalize_pittgoogle(alert) -> dict:
     dia_object = payload['diaObject']
     dia_source = payload['diaSource']
 
-    source_mjd = _source_mjd(dia_source)
-    history_mjds = []
-    history = payload.get('prvDiaSources')
-    if isinstance(history, list):
-        for entry in history:
-            if isinstance(entry, dict):
-                mjd = _source_mjd(entry)
-                if mjd is not None:
-                    history_mjds.append(mjd)
-
-    object_first_mjd = _mjd(dia_object.get('firstDiaSourceMjdTai'))
-    if object_first_mjd is not None:
-        event_time, basis = _mjd_to_datetime(object_first_mjd), Basis.FIRST_DETECTION
-    elif history_mjds:
-        earliest = min(history_mjds + ([source_mjd] if source_mjd is not None else []))
-        event_time, basis = _mjd_to_datetime(earliest), Basis.FIRST_DETECTION
-    elif source_mjd is not None:
-        event_time, basis = _mjd_to_datetime(source_mjd), Basis.LATER_DETECTION
-    else:
-        event_time, basis = datetime.now(tz=timezone.utc), Basis.INGEST_TIME
+    event_time, basis = _lsst_event_time(
+        dia_object, dia_source, payload.get('prvDiaSources')
+    )
 
     return {
         'lsst_diaObject_diaObjectId': dia_object['diaObjectId'],
@@ -241,6 +264,7 @@ def normalize_pittgoogle(alert) -> dict:
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': dia_source.get('reliability'),
+        'detection_count': _count(dia_object.get('nDiaSources')),
         'payload': payload,
     }
 
@@ -267,6 +291,22 @@ def passes_reliability_cut(reliability, threshold: float) -> bool:
     if isinstance(reliability, bool) or not isinstance(reliability, (int, float)):
         return False
     return math.isfinite(reliability) and reliability >= threshold
+
+
+def _count(value) -> int | None:
+    """Coerce a broker-supplied detection count to a non-negative int.
+
+    Args:
+        value: The raw count from a broker payload, of any type.
+
+    Returns:
+        The count as an int, or None when absent or not a whole number.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if value != value or value in (float('inf'), float('-inf')) or value < 0:
+        return None
+    return int(value)
 
 
 def _finite(value) -> float | None:
@@ -348,10 +388,74 @@ def normalize_babamul(record: dict, topic: str) -> dict | None:
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': _finite(candidate.get('reliability')),
+        # Previous detections plus the triggering one; unknown without a list.
+        'detection_count': len(history) + 1 if isinstance(history, list) else None,
         'payload': {
             'objectId': record.get('objectId', record.get('object_id')),
             'candid': record.get('candid', record.get('_id')),
             'topic': topic,
             'candidate': _json_safe(candidate),
+        },
+    }
+
+
+def normalize_fink(record: dict) -> dict | None:
+    """Normalize a decoded Fink LSST alert to the internal canonical format.
+
+    Fink carries the LSST alert layout: ``diaSource`` is the triggering
+    detection and holds the diaObjectId, position and reliability;
+    ``diaObject`` and ``prvDiaSources`` give the object's history. Fink's own
+    classification and crossmatch blocks (``clf``, ``pred``, ``xm``), the
+    cutouts and the previous detections are never stored: the payload keeps
+    only the diaSource and the detection count.
+
+    event_time follows normalize_pittgoogle(): diaObject.firstDiaSourceMjdTai
+    (first_detection), else the earliest midpoint over prvDiaSources and the
+    diaSource when the history holds any usable entry (first_detection), else
+    the diaSource midpoint (later_detection), else now (ingest_time).
+
+    Args:
+        record: The decoded Avro record.
+
+    Returns:
+        The canonical dict, or None when the alert has no usable diaObjectId
+        or no finite position (a skip, not an error).
+    """
+    source = record.get('diaSource') if isinstance(record, dict) else None
+    if not isinstance(source, dict):
+        return None
+    dia_object_id = source.get('diaObjectId')
+    ra = _finite(source.get('ra'))
+    dec = _finite(source.get('dec'))
+    if isinstance(dia_object_id, bool) or not isinstance(dia_object_id, int):
+        return None
+    if dia_object_id <= 0:
+        # Rubin uses 0 for "no object"; ingesting it would merge every such
+        # alert into one stored object.
+        return None
+    if ra is None or dec is None:
+        return None
+
+    dia_object = record.get('diaObject')
+    if not isinstance(dia_object, dict):
+        dia_object = {}
+    history = record.get('prvDiaSources')
+    event_time, basis = _lsst_event_time(dia_object, source, history)
+    detection_count = _count(dia_object.get('nDiaSources'))
+    if detection_count is None and isinstance(history, list):
+        detection_count = len(history) + 1
+
+    return {
+        'lsst_diaObject_diaObjectId': int(dia_object_id),
+        'ra_deg': ra,
+        'dec_deg': dec,
+        'lsst_diaSource_diaSourceId': source.get('diaSourceId'),
+        'event_time': event_time,
+        'event_time_basis': basis,
+        'reliability': _finite(source.get('reliability')),
+        'detection_count': detection_count,
+        'payload': {
+            'diaSource': _json_safe(source),
+            'detection_count': detection_count,
         },
     }

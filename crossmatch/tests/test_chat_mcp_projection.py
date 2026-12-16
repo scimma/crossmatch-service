@@ -223,6 +223,41 @@ def test_babamul_link_only_when_babamul_is_enabled(enabled):
         assert not any('Babamul' in line for line in text)
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize('enabled', [False, True])
+def test_fink_link_only_when_fink_is_enabled(enabled):
+    oid = BASE_ID + 42
+    crossmatched(oid, 150.0, 2.0, brokers=('lasair',))
+
+    with override_settings(FINK_ENABLED=enabled):
+        projection, _ = lookup([str(oid)])
+        coverage = project_coverage(
+            describe_service(),
+            service_status(database_ok=True, snapshot_epoch=timezone.now()),
+            latest_ingest=None,
+        )
+        text = coverage['does_not_answer']
+
+    links = projection['results'][0]['objects'][0]['links']
+    if enabled:
+        assert links['fink'] == f'https://lsst.fink-portal.org/{oid}'
+        assert any('Fink' in line for line in text)
+    else:
+        assert 'fink' not in links
+        assert not any('Fink' in line for line in text)
+
+
+@pytest.mark.django_db
+def test_enabled_fink_without_a_link_template_has_no_fink_link():
+    oid = BASE_ID + 43
+    crossmatched(oid, 150.0, 2.0, brokers=('lasair',))
+
+    with override_settings(FINK_ENABLED=True, FINK_OBJECT_URL_TEMPLATE=''):
+        projection, _ = lookup([str(oid)])
+
+    assert 'fink' not in projection['results'][0]['objects'][0]['links']
+
+
 # --- AE7 ---
 
 @pytest.mark.django_db

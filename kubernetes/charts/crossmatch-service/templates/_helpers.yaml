@@ -109,6 +109,30 @@
   value: {{ .Values.babamul_consumer.group_id | quote }}
 {{- end }}
 
+{{- define "fink.env" -}}
+- name: FINK_ENABLED
+  value: {{ .Values.fink_consumer.enabled | quote }}
+- name: FINK_KAFKA_SERVER
+  valueFrom:
+    secretKeyRef:
+      key: FINK_KAFKA_SERVER
+      name: fink
+- name: FINK_GROUP_ID
+  valueFrom:
+    secretKeyRef:
+      key: FINK_GROUP_ID
+      name: fink
+- name: FINK_USERNAME
+  valueFrom:
+    secretKeyRef:
+      key: FINK_USERNAME
+      name: fink
+- name: FINK_TOPIC
+  value: {{ .Values.fink_consumer.topic | quote }}
+- name: FINK_MAX_PARTITION_FETCH_BYTES
+  value: {{ .Values.fink_consumer.max_partition_fetch_bytes | quote }}
+{{- end }}
+
 {{- define "broker_filter.env" -}}
 - name: MIN_DIASOURCE_RELIABILITY
   value: {{ .Values.broker_filter.min_diasource_reliability | quote }}
@@ -172,6 +196,8 @@
   value: {{ .Values.babamul_consumer.enabled | quote }}
 - name: PITTGOOGLE_ENABLED
   value: {{ .Values.pittgoogle_consumer.enabled | quote }}
+- name: FINK_ENABLED
+  value: {{ .Values.fink_consumer.enabled | quote }}
 - name: GAIA_HATS_URL
   value: {{ .Values.crossmatch.gaia_hats_url | quote }}
 - name: DES_HATS_URL

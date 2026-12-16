@@ -559,6 +559,28 @@ def test_disabled_babamul_keeps_its_history_counted_and_filterable(settings):
 
 
 @pytest.mark.django_db
+def test_disabled_fink_keeps_its_history_counted_and_filterable(settings):
+    """A switched-off Fink's past deliveries stay visible."""
+    settings.FINK_ENABLED = False
+    _obj(brokers=('fink',))
+
+    body = _summary('night=2026-11-09')
+    assert body['brokers']['objects']['fink'] == 1
+    assert body['totals']['objects'] == 1
+    filtered = _summary('night=2026-11-09&broker=fink')
+    assert filtered['totals']['objects'] == 1
+    assert filtered['top'][0]['brokers'] == ['fink']
+
+
+@pytest.mark.django_db
+def test_enabled_fink_is_reported_without_deliveries(settings):
+    settings.FINK_ENABLED = True
+    _obj(brokers=('lasair',))
+
+    assert _summary('night=2026-11-09')['brokers']['objects']['fink'] == 0
+
+
+@pytest.mark.django_db
 def test_disabled_pittgoogle_is_counted_for_a_night_it_delivered(settings):
     settings.PITTGOOGLE_ENABLED = False
     _obj(brokers=('pittgoogle',))

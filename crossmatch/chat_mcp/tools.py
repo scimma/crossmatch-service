@@ -135,6 +135,7 @@ def _not_answered() -> str:
 
 _BROKER_LABELS = {
     'antares': 'ANTARES', 'lasair': 'Lasair', 'pittgoogle': 'Pitt-Google', 'babamul': 'Babamul',
+    'fink': 'Fink',
 }
 
 
