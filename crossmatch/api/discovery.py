@@ -331,20 +331,6 @@ def _catalogs() -> list[dict[str, Any]]:
     return result
 
 
-def _join_or(names: list[str]) -> str:
-    """Join names as 'a, b or c'.
-
-    Args:
-        names: One or more names.
-
-    Returns:
-        The names as one phrase.
-    """
-    if len(names) == 1:
-        return names[0]
-    return f"{', '.join(names[:-1])} or {names[-1]}"
-
-
 def catalog_source_id_meanings() -> dict[str, str]:
     """What ``catalog_source_id`` means for each catalog in service (R23).
 
@@ -353,6 +339,9 @@ def catalog_source_id_meanings() -> dict[str, str]:
         catalog without a curated meaning is described from its configured
         source-id column.
     """
+    # Local import: chat_mcp.projection imports this module.
+    from chat_mcp.projection import join_names
+
     releases = {c['name']: c['release'] for c in provenance.catalog_releases()}
     euclid = [
         str(c['name'])
@@ -370,7 +359,7 @@ def catalog_source_id_meanings() -> dict[str, str]:
         others = [other for other in euclid if other != name]
         if name in euclid and others:
             meaning += (
-                f' The same galaxy can also appear in {_join_or(others)} under a '
+                f' The same galaxy can also appear in {join_names(others, 'or')} under a '
                 'different object_id.'
             )
         meanings[name] = f'{meaning} Identifiers are unique only within one catalog_name.'

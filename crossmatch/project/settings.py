@@ -50,8 +50,7 @@ EUCLID_DR1_MER_WIDE_HATS_URL = os.getenv(
     's3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey',
 )
 # The Deep Mode and Wide Mode MER object catalogues cover sky the Deep and Wide
-# Survey catalogues do not: Deep Mode chiefly the COSMOS field, Wide Mode fields
-# Rubin's survey has not reached yet.
+# Survey catalogues do not; Deep Mode's is chiefly the COSMOS field.
 EUCLID_DR1_MER_DEEP_MODE_HATS_URL = os.getenv(
     'EUCLID_DR1_MER_DEEP_MODE_HATS_URL',
     's3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_deep_mode',
@@ -449,8 +448,6 @@ _EUCLID_CREDIT = {
     ),
     'url': 'https://www.cosmos.esa.int/web/euclid/euclid-doi-overview-page',
 }
-# The Deep Mode and Wide Mode catalogs link their own dataset DOIs; the Deep and
-# Wide ones keep ESA's DOI overview page.
 for _enabled, _name, _url, _release, _order, _credit_url in (
     (
         EUCLID_DR1_MER_DEEP_ENABLED, 'euclid_dr1_mer_deep',
