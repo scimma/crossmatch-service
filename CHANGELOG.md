@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-16
+
 ### Added
 
 - Alerts can be crossmatched against two more Euclid catalogs, Euclid DR1 MER Deep Mode (`euclid_dr1_mer_deep_mode`) and Euclid DR1 MER Wide Mode (`euclid_dr1_mer_wide_mode`), read from IRSA's public HATS collections `mer_catalogue_deep_mode` and `mer_catalogue_wide_mode`. Both are off unless a cluster sets `EUCLID_DR1_MER_DEEP_MODE_ENABLED` / `EUCLID_DR1_MER_WIDE_MODE_ENABLED=true`. They cover sky the Euclid DR1 MER Deep and Wide catalogs do not: Deep Mode chiefly the COSMOS field, a Rubin deep drilling field where about as many alerts have fallen as in the Deep and Wide footprints together; Wide Mode fields where no Rubin alerts have fallen yet. They match like the other Euclid catalogs (every source within the radius, up to 10, with the same payload columns), and the web catalogs page links each one's dataset DOI. The chat text and `/api/describe` now say a galaxy can appear in more than one Euclid catalog and name the Euclid catalogs the cluster serves, instead of saying "both".
@@ -367,7 +369,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/scimma/crossmatch-service/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/scimma/crossmatch-service/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/scimma/crossmatch-service/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/scimma/crossmatch-service/compare/v0.22.0...v0.23.0
