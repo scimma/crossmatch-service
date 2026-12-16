@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-15
+
 ### Added
 
 - Fink is a fourth Rubin broker, switched per cluster by `FINK_ENABLED` and off by default. Its consumer (`run_fink_ingest`) reads Fink's `remove_unlikely_transients` livestream topic (`FINK_TOPIC`, default `fink_remove_unlikely_transients_lsst`) over plain Kafka, with the server, group id and username from a `fink` secret, because Fink's group id is the login. The service applies its own reliability cut (`MIN_DIASOURCE_RELIABILITY`), so provenance records Fink's cut as service-enforced, and only the diaSource and the detection count are stored: Fink's cutouts, classifications and crossmatch are not. While the switch is on, the Brokers page, provenance, `/api/summary` and the chat connector name Fink, and the chat connector links to the object's Fink page (`FINK_OBJECT_URL_TEMPLATE`; empty means no link). The consumer exports its messages by outcome (`crossmatch_fink_messages_total`), bytes received (`crossmatch_fink_bytes_total`) and per-partition lag (`crossmatch_fink_consumer_lag_messages`), and its per-partition fetch size is a setting (`FINK_MAX_PARTITION_FETCH_BYTES`, default 1 MiB). In the chart, `fink_consumer.enabled` controls both the consumer and the switch; locally it is the `fink` compose profile. `docs/runbooks/fink-rollout.md` covers registration, the gitops changes, the DEV measurement night that must pass before PROD, and the PROD checks.
@@ -357,7 +359,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/scimma/crossmatch-service/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/scimma/crossmatch-service/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/scimma/crossmatch-service/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/scimma/crossmatch-service/compare/v0.21.0...v0.22.0
