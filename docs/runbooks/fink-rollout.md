@@ -457,8 +457,9 @@ StatefulSet.
 ## Step 6: the DEV measurement night
 
 Fink messages carry image cutouts (about 187 KB each in an earlier
-measurement), and the link from Jetstream2 to Fink has not been measured. This
-night decides whether PROD can take Fink.
+measurement, 284 KB on average on the first DEV night), and the link from
+Jetstream2 to Fink had not been measured. This night decides whether PROD can
+take Fink. The DEV results are under "Rollout record" at the end.
 
 ### Querying Prometheus
 
@@ -510,12 +511,27 @@ promq 'max_over_time(sum(crossmatch_fink_consumer_lag_messages)[16h:1m])'
 promq 'sum(crossmatch_fink_consumer_lag_messages)'
 ```
 
-What Fink added to the service (new objects against repeats of objects another
-broker already delivered):
+Fink's first deliveries against its re-deliveries. `new` counts objects Fink
+delivered for the first time, whether or not another broker had already
+delivered them; `duplicate` counts Fink delivering an object it had already
+delivered (a later detection). Neither measures overlap with the other brokers:
 
 ```bash
 promq 'sum by (result) (increase(crossmatch_alerts_ingested_total{broker="fink"}[16h]))'
 ```
+
+Overlap with the other brokers, for every object Fink has delivered so far (how
+many another broker also delivered, by broker, and how many only Fink did):
+
+```bash
+kubectl -n crossmatch-service exec statefulset/celery-worker -- python manage.py shell -c \
+  "from core.models import AlertDelivery as D; from django.db.models import Count; f=set(D.objects.filter(broker='fink').values_list('alert_id', flat=True)); o=D.objects.filter(alert_id__in=f).exclude(broker='fink'); print(len(f), len(f-set(o.values_list('alert_id', flat=True))), list(o.values('broker').annotate(n=Count('alert_id', distinct=True))))"
+```
+
+Expected: the number of Fink objects, the number only Fink delivered, then a
+list of `{'broker': ..., 'n': ...}` counts. The overlap report (Step 12) is the
+measure that counts; it needs a day for Fink's later deliveries to land, so run
+it the day after the night, not the morning of it.
 
 Consumer health:
 
@@ -755,3 +771,37 @@ Keep the report with the PROD night check from Step 11.
    offset if Fink still holds it (several days), so expect a backlog burst and
    lag that falls over the next hours. If that offset is no longer held, the
    consumer starts at the latest message and the gap is not recovered.
+
+## Rollout record
+
+### DEV night 1 (2026-12-15 to 2026-12-16), Step 6: keeps up
+
+Read at 10:40Z on 2026-12-16. Fink delivered from about 03:00Z to 08:30Z, in
+the same half-hour bursts as Lasair and Babamul.
+
+| Measure | Value |
+|---|---|
+| Fink messages | about 1,030: 590 ingested, 388 re-deliveries, 52 below the cut |
+| Peak hour | about 707 messages |
+| Peak bandwidth | 386 KB/s |
+| Mean message size | 284 KB |
+| Summed lag | peak 2, 0 at the end of the night |
+| Restarts, error lines | 0, 0 |
+| Consumer resources | at most 0.03 CPU core and 156 MB |
+
+Every object Fink delivered had already been delivered by another broker (647
+of 648 by Lasair), and none was first detected that night, while the other
+brokers delivered 2,089 objects that were. This is consistent with the
+first-detection gap accepted when choosing `remove_unlikely_transients`. The
+overlap report run the same morning showed 0% everywhere, as expected before
+Fink's later deliveries land.
+
+### Step 8: Fink object link (2026-12-16): passed
+
+A Fink object link for a diaObjectId from a DEV delivery opened that object's
+page on Fink's portal. The default `FINK_OBJECT_URL_TEMPLATE` stays; no gitops
+override is needed.
+
+### Step 9: `BrokerSilent` (2026-12-16): keep Fink in the rule
+
+`fink-consumer` stays covered by `BrokerSilent`, with no change to the rule.
