@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- `docs/runbooks/fink-rollout.md` Step 6 misread the `new`/`duplicate` split of `crossmatch_alerts_ingested_total` as overlap with other brokers; it counts Fink's first deliveries against its re-deliveries. The step now gives a query for the real overlap and says to run the overlap report a day after the night. The runbook also records the first DEV night and the Step 8 and Step 9 outcomes.
+
 ## [0.25.0] - 2026-12-15
 
 ### Added
