@@ -114,15 +114,19 @@ _SOURCE_ID_MEANINGS = {
     ),
     'euclid_dr1_mer_deep': (
         'The Euclid MER object_id: the unique identifier of the source in the '
-        'Euclid DR1 MER Deep survey catalogue, served as a decimal string. The '
-        'same galaxy can also appear in euclid_dr1_mer_wide under a different '
-        'object_id.'
+        'Euclid DR1 MER Deep survey catalogue, served as a decimal string.'
     ),
     'euclid_dr1_mer_wide': (
         'The Euclid MER object_id: the unique identifier of the source in the '
-        'Euclid DR1 MER Wide survey catalogue, served as a decimal string. The '
-        'same galaxy can also appear in euclid_dr1_mer_deep under a different '
-        'object_id.'
+        'Euclid DR1 MER Wide survey catalogue, served as a decimal string.'
+    ),
+    'euclid_dr1_mer_deep_mode': (
+        'The Euclid MER object_id: the unique identifier of the source in the '
+        'Euclid DR1 MER Deep Mode catalogue, served as a decimal string.'
+    ),
+    'euclid_dr1_mer_wide_mode': (
+        'The Euclid MER object_id: the unique identifier of the source in the '
+        'Euclid DR1 MER Wide Mode catalogue, served as a decimal string.'
     ),
     'roman_rapid_rally': (
         "The Roman RAPID diaObjectId: Roman's identifier for a difference-imaging "
@@ -327,6 +331,20 @@ def _catalogs() -> list[dict[str, Any]]:
     return result
 
 
+def _join_or(names: list[str]) -> str:
+    """Join names as 'a, b or c'.
+
+    Args:
+        names: One or more names.
+
+    Returns:
+        The names as one phrase.
+    """
+    if len(names) == 1:
+        return names[0]
+    return f"{', '.join(names[:-1])} or {names[-1]}"
+
+
 def catalog_source_id_meanings() -> dict[str, str]:
     """What ``catalog_source_id`` means for each catalog in service (R23).
 
@@ -336,6 +354,11 @@ def catalog_source_id_meanings() -> dict[str, str]:
         source-id column.
     """
     releases = {c['name']: c['release'] for c in provenance.catalog_releases()}
+    euclid = [
+        str(c['name'])
+        for c in settings.CROSSMATCH_CATALOGS
+        if str(c['name']).startswith('euclid_dr1_mer_')
+    ]
     meanings = {}
     for cat in settings.CROSSMATCH_CATALOGS:
         name = str(cat['name'])
@@ -344,6 +367,12 @@ def catalog_source_id_meanings() -> dict[str, str]:
             f'The {releases[name]} {column} column: the identifier of the source '
             'in that catalog, served as a string.'
         )
+        others = [other for other in euclid if other != name]
+        if name in euclid and others:
+            meaning += (
+                f' The same galaxy can also appear in {_join_or(others)} under a '
+                'different object_id.'
+            )
         meanings[name] = f'{meaning} Identifiers are unique only within one catalog_name.'
     return meanings
 

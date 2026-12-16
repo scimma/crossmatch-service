@@ -511,7 +511,11 @@ def test_instructions_and_lookup_tool_name_the_euclid_catalogs_and_duplicates():
     for text in (instructions(), _lookup_description()):
         assert 'Euclid DR1 MER Deep' in text
         assert 'Euclid DR1 MER Wide' in text
-        assert 'both Euclid' in text
+        assert (
+            'the same galaxy can appear in more than one Euclid catalog '
+            '(Euclid DR1 MER Deep and Euclid DR1 MER Wide)'
+        ) in text
+        assert 'both Euclid' not in text
 
 
 @override_settings(CROSSMATCH_CATALOGS=[{
@@ -539,7 +543,7 @@ def test_one_euclid_catalog_still_gets_the_several_sources_note():
 
     text = catalog_names_text()
     assert 'Euclid DR1 MER Deep can list several coincident sources' in text
-    assert 'both Euclid' not in text
+    assert 'more than one Euclid catalog' not in text
 
 
 @override_settings(CROSSMATCH_CATALOGS=[
@@ -599,3 +603,38 @@ def test_chat_text_omits_roman_by_default():
 
     assert 'Roman' not in catalog_names_text()
     assert 'roman_rapid_rally' not in _summary_description()
+
+
+def test_overlap_note_names_all_four_euclid_catalogs_when_in_service():
+    from chat_mcp.tools import catalog_names_text
+    from tests.euclid_mer_modes import catalogs_with_euclid_mer_modes
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_euclid_mer_modes()):
+        text = catalog_names_text()
+
+    assert (
+        'the same galaxy can appear in more than one Euclid catalog (Euclid DR1 '
+        'MER Deep, Euclid DR1 MER Wide, Euclid DR1 MER Deep Mode and Euclid DR1 '
+        'MER Wide Mode)'
+    ) in text
+
+
+@override_settings(CROSSMATCH_CATALOGS=[
+    {'name': 'gaia_dr3', 'release': 'Gaia DR3', 'match_mode': 'nearest'},
+    {'name': 'euclid_dr1_mer_deep', 'release': 'Euclid DR1 MER Deep', **_EUCLID_TEXT_BASE},
+    {
+        'name': 'euclid_dr1_mer_deep_mode',
+        'release': 'Euclid DR1 MER Deep Mode',
+        **_EUCLID_TEXT_BASE,
+    },
+])
+def test_overlap_note_names_only_the_euclid_catalogs_in_service():
+    from chat_mcp.tools import catalog_names_text
+
+    text = catalog_names_text()
+    assert (
+        'more than one Euclid catalog (Euclid DR1 MER Deep and Euclid DR1 MER '
+        'Deep Mode)'
+    ) in text
+    assert 'Euclid DR1 MER Wide' not in text
+

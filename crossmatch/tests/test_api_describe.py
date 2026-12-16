@@ -419,3 +419,39 @@ def test_euclid_mode_catalogs_absent_from_describe_by_default(client):
 
     assert 'euclid_dr1_mer_deep_mode' not in names
     assert 'euclid_dr1_mer_wide_mode' not in names
+
+
+def test_euclid_source_ids_name_the_other_euclid_catalogs_in_service(client):
+    from tests.euclid_mer_modes import catalogs_with_euclid_mer_modes
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_euclid_mer_modes()):
+        body = client.get(DESCRIBE).json()
+
+    euclid = (
+        'euclid_dr1_mer_deep',
+        'euclid_dr1_mer_wide',
+        'euclid_dr1_mer_deep_mode',
+        'euclid_dr1_mer_wide_mode',
+    )
+    for name in euclid:
+        meaning = _catalog(body, name)['catalog_source_id']['description']
+        assert 'The Euclid MER object_id' in meaning, name
+        others = [other for other in euclid if other != name]
+        assert (
+            f'The same galaxy can also appear in {others[0]}, {others[1]} or '
+            f'{others[2]} under a different object_id.'
+        ) in meaning, name
+    deep_mode = _catalog(body, 'euclid_dr1_mer_deep_mode')
+    assert 'Deep Mode' in deep_mode['catalog_source_id']['description']
+
+
+def test_euclid_source_ids_name_only_the_partner_in_service_by_default(client):
+    body = client.get(DESCRIBE).json()
+
+    deep = _catalog(body, 'euclid_dr1_mer_deep')['catalog_source_id']['description']
+    assert (
+        'The same galaxy can also appear in euclid_dr1_mer_wide under a different '
+        'object_id.'
+    ) in deep
+    assert 'mode' not in deep
+
