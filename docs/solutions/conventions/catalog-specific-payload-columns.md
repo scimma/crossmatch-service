@@ -63,7 +63,7 @@ For the per-catalog authoritative column lists (the source of truth for what col
 - `docs/references/des_y6_gold-columns.md`
 - `docs/references/delve_dr3_gold-columns.md`
 - `docs/references/skymapper_dr4-columns.md`
-- `docs/references/euclid_dr1_mer_deep-columns.md`, `docs/references/euclid_dr1_mer_wide-columns.md`
+- `docs/references/euclid_dr1_mer_deep-columns.md`, `docs/references/euclid_dr1_mer_wide-columns.md`, `docs/references/euclid_dr1_mer_deep_mode-columns.md`, `docs/references/euclid_dr1_mer_wide_mode-columns.md`
 - `docs/references/roman_rapid_rally-columns.md`
 
 For the depth on value-handling at the publish boundary, see `docs/solutions/design-patterns/coerce-numpy-pandas-scalars-to-json.md`.
@@ -170,5 +170,5 @@ A column declared in `payload_columns` that is missing from a given row appears 
 - `docs/brainstorms/2026-05-04-payload-columns-community-draft-brainstorm.md` — predecessor community draft incorporating PI v1 feedback.
 - `docs/brainstorms/2026-04-27-payload-columns-by-keyword-brainstorm.md` — original PI-keyword payload-selection draft; names the `feature/catalog-specific-payload` branch.
 - `docs/plans/2026-03-12-002-feat-publish-crossmatch-to-hopskotch-plan.md` — defines the Hopskotch publish path the payload flows into.
-- `docs/references/gaia_dr3-columns.md`, `docs/references/des_y6_gold-columns.md`, `docs/references/delve_dr3_gold-columns.md`, `docs/references/skymapper_dr4-columns.md`, `docs/references/euclid_dr1_mer_{deep,wide}-columns.md`, `docs/references/gaia_dr4-columns.md`, `docs/references/roman_rapid_rally-columns.md` — authoritative per-catalog column lists (the source of truth for upstream-native names and casing).
+- `docs/references/gaia_dr3-columns.md`, `docs/references/des_y6_gold-columns.md`, `docs/references/delve_dr3_gold-columns.md`, `docs/references/skymapper_dr4-columns.md`, `docs/references/euclid_dr1_mer_{deep,wide,deep_mode,wide_mode}-columns.md`, `docs/references/gaia_dr4-columns.md`, `docs/references/roman_rapid_rally-columns.md` — authoritative per-catalog column lists (the source of truth for upstream-native names and casing).
 - `docs/solutions/conventions/dependency-pin-upgrade-pattern-2026-05-12.md` — adjacent convention: LSDB / numpy / pandas pins must move atomically across pin sites to stay aligned with the Dask cluster's Python+library versions.

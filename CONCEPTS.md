@@ -95,9 +95,10 @@ maps its wire format onto the common Alert shape.
 ### HATS catalog
 A large astronomical source catalog stored in HATS (Hierarchical Adaptive Tiling Scheme)
 format and queried via LSDB on the Dask cluster — Gaia DR3, DES Y6 Gold, DELVE DR3 Gold,
-SkyMapper DR4, Euclid DR1 MER Deep, Euclid DR1 MER Wide, and, on clusters that switch it on,
-Gaia DR4 (a separate catalog from Gaia DR3; many, not all, of its source_id values match DR3's)
-and Roman RAPID Rally (preliminary Roman difference-imaging transients in the Roman Rally
+SkyMapper DR4, Euclid DR1 MER Deep, Euclid DR1 MER Wide, and, on clusters that switch them on,
+Gaia DR4 (a separate catalog from Gaia DR3; many, not all, of its source_id values match DR3's),
+Euclid DR1 MER Deep Mode and Wide Mode (Euclid sky the Deep and Wide catalogs do not cover,
+chiefly the COSMOS field for Deep Mode), and Roman RAPID Rally (preliminary Roman difference-imaging transients in the Roman Rally
 fields; for Rubin, the COSMOS and Euclid Deep Field South deep drilling fields). Column naming is inconsistent across catalogs: some lowercase, some
 uppercase, and SkyMapper coordinates carry a J2000 suffix.
 

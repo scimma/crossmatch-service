@@ -58,6 +58,14 @@ CATALOGS: dict[str, str] = {
         "EUCLID_DR1_MER_WIDE_HATS_URL",
         "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey",
     ),
+    "euclid_dr1_mer_deep_mode": os.environ.get(
+        "EUCLID_DR1_MER_DEEP_MODE_HATS_URL",
+        "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_deep_mode",
+    ),
+    "euclid_dr1_mer_wide_mode": os.environ.get(
+        "EUCLID_DR1_MER_WIDE_MODE_HATS_URL",
+        "s3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_mode",
+    ),
     "roman_rapid_rally": os.environ.get(
         "ROMAN_RAPID_RALLY_HATS_URL",
         "http://slac.data.lsdb.io:10942/lsdb/roman/roman_rapid_rally_dia_object,"
@@ -76,7 +84,12 @@ NOTES: dict[str, list[str]] = {
         "`point_like_flag` is 1 for point-like VIS detections and null otherwise "
         "(never 0); it is published as null when the source is not point-like.",
     ]
-    for name in ("euclid_dr1_mer_deep", "euclid_dr1_mer_wide")
+    for name in (
+        "euclid_dr1_mer_deep",
+        "euclid_dr1_mer_wide",
+        "euclid_dr1_mer_deep_mode",
+        "euclid_dr1_mer_wide_mode",
+    )
 }
 NOTES["roman_rapid_rally"] = [
     "Preliminary, unvetted RAPID output for the Roman Rally fields. `diaSource` "

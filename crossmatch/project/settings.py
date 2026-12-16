@@ -49,6 +49,16 @@ EUCLID_DR1_MER_WIDE_HATS_URL = os.getenv(
     'EUCLID_DR1_MER_WIDE_HATS_URL',
     's3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_survey',
 )
+# The Deep Mode and Wide Mode MER object catalogues cover sky the Deep and Wide
+# Survey catalogues do not; Deep Mode's is chiefly the COSMOS field.
+EUCLID_DR1_MER_DEEP_MODE_HATS_URL = os.getenv(
+    'EUCLID_DR1_MER_DEEP_MODE_HATS_URL',
+    's3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_deep_mode',
+)
+EUCLID_DR1_MER_WIDE_MODE_HATS_URL = os.getenv(
+    'EUCLID_DR1_MER_WIDE_MODE_HATS_URL',
+    's3://nasa-irsa-euclid-dr1/contributed/dr1/hats/reformatted_catalogs/mer_catalogue_wide_mode',
+)
 # Catalog release labels reported as provenance (KTD7). Configured labels, not
 # read from the HATS build, so the web tier and API never open LSDB to report
 # them. Change a label together with its HATS URL when a new release is served.
@@ -59,6 +69,12 @@ DELVE_RELEASE = os.getenv('DELVE_RELEASE', 'DELVE DR3 Gold')
 SKYMAPPER_RELEASE = os.getenv('SKYMAPPER_RELEASE', 'SkyMapper DR4')
 EUCLID_DR1_MER_DEEP_RELEASE = os.getenv('EUCLID_DR1_MER_DEEP_RELEASE', 'Euclid DR1 MER Deep')
 EUCLID_DR1_MER_WIDE_RELEASE = os.getenv('EUCLID_DR1_MER_WIDE_RELEASE', 'Euclid DR1 MER Wide')
+EUCLID_DR1_MER_DEEP_MODE_RELEASE = os.getenv(
+    'EUCLID_DR1_MER_DEEP_MODE_RELEASE', 'Euclid DR1 MER Deep Mode'
+)
+EUCLID_DR1_MER_WIDE_MODE_RELEASE = os.getenv(
+    'EUCLID_DR1_MER_WIDE_MODE_RELEASE', 'Euclid DR1 MER Wide Mode'
+)
 ROMAN_RAPID_RALLY_RELEASE = os.getenv(
     'ROMAN_RAPID_RALLY_RELEASE', 'Roman RAPID Rally (preliminary)'
 )
@@ -95,6 +111,14 @@ def _env_enabled(name, default=True):
 # matching, provenance, /api/describe, chat and the web page all omit it.
 EUCLID_DR1_MER_DEEP_ENABLED = _env_enabled('EUCLID_DR1_MER_DEEP_ENABLED')
 EUCLID_DR1_MER_WIDE_ENABLED = _env_enabled('EUCLID_DR1_MER_WIDE_ENABLED')
+# The Deep Mode and Wide Mode catalogs are off unless a cluster turns them on, so a
+# new image never starts publishing them on a cluster that has not opted in.
+EUCLID_DR1_MER_DEEP_MODE_ENABLED = _env_enabled(
+    'EUCLID_DR1_MER_DEEP_MODE_ENABLED', default=False
+)
+EUCLID_DR1_MER_WIDE_MODE_ENABLED = _env_enabled(
+    'EUCLID_DR1_MER_WIDE_MODE_ENABLED', default=False
+)
 # Gaia DR4 is off unless a cluster turns it on, so a new image never starts
 # publishing it on a cluster that has not opted in.
 GAIA_DR4_ENABLED = _env_enabled('GAIA_DR4_ENABLED', default=False)
@@ -148,6 +172,14 @@ EUCLID_DR1_MER_DEEP_FOOTPRINT_MOC_ORDER = _env_moc_order(
 )
 EUCLID_DR1_MER_WIDE_FOOTPRINT_MOC_ORDER = _env_moc_order(
     'EUCLID_DR1_MER_WIDE_FOOTPRINT_MOC_ORDER', 6
+)
+# IRSA built the Deep Mode and Wide Mode collections at order 8 (the Deep and Wide
+# Survey ones at 6); their coverage maps come from those skymaps.
+EUCLID_DR1_MER_DEEP_MODE_FOOTPRINT_MOC_ORDER = _env_moc_order(
+    'EUCLID_DR1_MER_DEEP_MODE_FOOTPRINT_MOC_ORDER', 8
+)
+EUCLID_DR1_MER_WIDE_MODE_FOOTPRINT_MOC_ORDER = _env_moc_order(
+    'EUCLID_DR1_MER_WIDE_MODE_FOOTPRINT_MOC_ORDER', 8
 )
 # The Roman Rally fields are a few square degrees each; the catalog's own coverage
 # map (its point map) is order 11, about 1.7 arcmin.
@@ -380,10 +412,11 @@ if GAIA_DR4_ENABLED:
     })
 
 # Euclid DR1 MER: one Rubin source can line up with several Euclid sources at
-# Euclid's depth, so both catalogs keep every source within the radius (up to
-# max_matches per object) rather than only the nearest. Deep and Wide overlap
-# around the Euclid Deep Fields, where the same galaxy can appear in both under
-# different object_ids; both matches are published.
+# Euclid's depth, so every Euclid catalog keeps every source within the radius
+# (up to max_matches per object) rather than only the nearest. The Euclid
+# catalogs overlap in places (Deep and Wide around the Euclid Deep Fields, Deep
+# Mode with Deep in part), where the same galaxy can appear in more than one under
+# different object_ids; every match is published.
 #
 # The HATS partitioning columns (ra_from_object_id / dec_from_object_id), which
 # LSDB matches on, agree with the measured ra/dec to well under a milliarcsecond,
@@ -415,16 +448,28 @@ _EUCLID_CREDIT = {
     ),
     'url': 'https://www.cosmos.esa.int/web/euclid/euclid-doi-overview-page',
 }
-for _enabled, _name, _url, _release, _order in (
+for _enabled, _name, _url, _release, _order, _credit_url in (
     (
         EUCLID_DR1_MER_DEEP_ENABLED, 'euclid_dr1_mer_deep',
         EUCLID_DR1_MER_DEEP_HATS_URL, EUCLID_DR1_MER_DEEP_RELEASE,
-        EUCLID_DR1_MER_DEEP_FOOTPRINT_MOC_ORDER,
+        EUCLID_DR1_MER_DEEP_FOOTPRINT_MOC_ORDER, _EUCLID_CREDIT['url'],
     ),
     (
         EUCLID_DR1_MER_WIDE_ENABLED, 'euclid_dr1_mer_wide',
         EUCLID_DR1_MER_WIDE_HATS_URL, EUCLID_DR1_MER_WIDE_RELEASE,
-        EUCLID_DR1_MER_WIDE_FOOTPRINT_MOC_ORDER,
+        EUCLID_DR1_MER_WIDE_FOOTPRINT_MOC_ORDER, _EUCLID_CREDIT['url'],
+    ),
+    (
+        EUCLID_DR1_MER_DEEP_MODE_ENABLED, 'euclid_dr1_mer_deep_mode',
+        EUCLID_DR1_MER_DEEP_MODE_HATS_URL, EUCLID_DR1_MER_DEEP_MODE_RELEASE,
+        EUCLID_DR1_MER_DEEP_MODE_FOOTPRINT_MOC_ORDER,
+        'https://doi.org/10.26131/IRSA676',
+    ),
+    (
+        EUCLID_DR1_MER_WIDE_MODE_ENABLED, 'euclid_dr1_mer_wide_mode',
+        EUCLID_DR1_MER_WIDE_MODE_HATS_URL, EUCLID_DR1_MER_WIDE_MODE_RELEASE,
+        EUCLID_DR1_MER_WIDE_MODE_FOOTPRINT_MOC_ORDER,
+        'https://doi.org/10.26131/IRSA674',
     ),
 ):
     if not _enabled:
@@ -443,7 +488,7 @@ for _enabled, _name, _url, _release, _order in (
         # Key values for the chat connector (see gaia_dr3).
         'key_columns': ['flux_vis_psf', 'point_like_prob', 'has_spectrum'],
         'filter_columns': {},
-        'credit': dict(_EUCLID_CREDIT),
+        'credit': {**_EUCLID_CREDIT, 'url': _credit_url},
     })
 
 # Roman RAPID Rally: Roman difference-imaging transients (RAPID diaObjects) in the

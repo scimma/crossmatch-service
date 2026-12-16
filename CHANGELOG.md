@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Added
+
+- Alerts can be crossmatched against two more Euclid catalogs, Euclid DR1 MER Deep Mode (`euclid_dr1_mer_deep_mode`) and Euclid DR1 MER Wide Mode (`euclid_dr1_mer_wide_mode`), read from IRSA's public HATS collections `mer_catalogue_deep_mode` and `mer_catalogue_wide_mode`. Both are off unless a cluster sets `EUCLID_DR1_MER_DEEP_MODE_ENABLED` / `EUCLID_DR1_MER_WIDE_MODE_ENABLED=true`. They cover sky the Euclid DR1 MER Deep and Wide catalogs do not: Deep Mode chiefly the COSMOS field, a Rubin deep drilling field where about as many alerts have fallen as in the Deep and Wide footprints together; Wide Mode fields where no Rubin alerts have fallen yet. They match like the other Euclid catalogs (every source within the radius, up to 10, with the same payload columns), and the web catalogs page links each one's dataset DOI. The chat text and `/api/describe` now say a galaxy can appear in more than one Euclid catalog and name the Euclid catalogs the cluster serves, instead of saying "both".
+
 ### Fixed
 
 - `docs/runbooks/fink-rollout.md` Step 6 misread the `new`/`duplicate` split of `crossmatch_alerts_ingested_total` as overlap with other brokers; it counts Fink's first deliveries against its re-deliveries. The step now gives a query for the real overlap and says to run the overlap report a day after the night. The runbook also records the first DEV night and the Step 8 and Step 9 outcomes.

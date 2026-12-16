@@ -410,3 +410,25 @@ def test_catalogs_page_omits_roman_by_default(client):
     body = client.get(reverse('web:catalogs')).content.decode()
 
     assert 'roman_rapid_rally' not in body
+
+
+def test_catalogs_page_links_each_euclid_mode_catalog_to_its_doi(client):
+    from tests.euclid_mer_modes import catalogs_with_euclid_mer_modes
+
+    with override_settings(CROSSMATCH_CATALOGS=catalogs_with_euclid_mer_modes()):
+        body = client.get(reverse('web:catalogs')).content.decode()
+
+    for name, doi in (
+        ('euclid_dr1_mer_deep_mode', 'https://doi.org/10.26131/IRSA676'),
+        ('euclid_dr1_mer_wide_mode', 'https://doi.org/10.26131/IRSA674'),
+    ):
+        assert name in body, name
+        assert doi in body, doi
+    assert 'https://www.cosmos.esa.int/web/euclid/euclid-doi-overview-page' in body
+
+
+def test_catalogs_page_omits_euclid_mode_catalogs_by_default(client):
+    body = client.get(reverse('web:catalogs')).content.decode()
+
+    assert 'euclid_dr1_mer_deep_mode' not in body
+    assert 'euclid_dr1_mer_wide_mode' not in body
