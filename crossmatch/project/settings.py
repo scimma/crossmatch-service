@@ -287,6 +287,9 @@ CROSSMATCH_CATALOGS = [
         'name': 'delve_dr3_gold',
         'hats_url': DELVE_HATS_URL,
         'release': DELVE_RELEASE,
+        # Published as a bare catalog with no margin (checked 2026-12-17, #157):
+        # crossmatch_alerts silences lsdb's per-batch margin warning for it.
+        'no_margin': True,
         'footprint_moc_order': DELVE_FOOTPRINT_MOC_ORDER,
         'source_id_column': 'COADD_OBJECT_ID',
         'ra_column': 'RA',

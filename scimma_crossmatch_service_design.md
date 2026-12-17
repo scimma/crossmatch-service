@@ -978,15 +978,15 @@ See `docs/healpix_vs_visit_crossmatch.md` for the full analysis.
 
 LSDB supports **margin caches** — additional overlap regions around HEALPix partitions so that objects near tile boundaries are not missed. When a catalog lacks a margin cache, LSDB emits a `RuntimeWarning: Right catalog does not have a margin cache. Results may be incomplete and/or inaccurate.`
 
-Current margin cache status (as of 2026-03-23):
+Current margin cache status (as of 2026-03-23; DES, DELVE and SkyMapper rechecked 2026-12-17):
 
 | Catalog | Margin Cache |
 |---------|-------------|
 | Gaia DR3 | Yes |
 | Gaia DR4 | Yes (10 arcsec) |
-| DES Y6 Gold | Yes |
-| DELVE DR3 Gold | No |
-| SkyMapper DR4 | No |
+| DES Y6 Gold | Yes (5 arcsec) |
+| DELVE DR3 Gold | No (bare catalog on MAST; no copy publishes one) |
+| SkyMapper DR4 | Yes (5 arcsec, since data.lsdb.io's 2026-10-27 rebuild) |
 | Euclid DR1 MER Deep | Yes (10 arcsec) |
 | Euclid DR1 MER Wide | Yes (10 arcsec) |
 | Euclid DR1 MER Deep Mode | Yes (10 arcsec) |
@@ -994,6 +994,8 @@ Current margin cache status (as of 2026-03-23):
 | Roman RAPID Rally | Yes (10 arcsec) |
 
 At a 1 arcsec crossmatch radius, the practical impact of missing margin caches is small — the fraction of sky area within 1 arcsec of a HEALPix tile boundary is tiny. The vast majority of matches are unaffected. This limitation is accepted for now. If the upstream HATS data providers add margin caches in the future, `open_catalog()` will pick them up automatically with no code changes needed.
+
+DELVE DR3 Gold is the only configured catalog without a margin. MAST serves it as a bare catalog (no `collection.properties`, no margin catalog beside it), unlike DES Y6 Gold, which MAST serves as a collection with a 5 arcsec default margin; data.lsdb.io has no DELVE copy. Issue #157 estimates the loss at no more than about one DELVE match in 2,000 alerts, and DES still matches where the two overlap. Because lsdb would warn on every batch, the DELVE entry sets `no_margin: True`, and `crossmatch_alerts` ignores that one warning for catalogs with the key. Any other catalog that loses its margin still logs it. Remove the key if DELVE gains a margin.
 
 ### 7.2 Match policy
 - Config: `CROSSMATCH_RADIUS_ARCSEC` (default 1.0 arcsec; configurable via env var), shared by every catalog.
@@ -1024,7 +1026,7 @@ Each catalog entry specifies: `name`, `hats_url`, `source_id_column`, `ra_column
 - **Footprints:** Each catalog covers a different sky region. When a batch's alert positions miss a catalog's footprint, LSDB raises `RuntimeError("Catalogs do not overlap")` and the task loop logs it and continues — no-overlap is a normal outcome (e.g., DES Y6 Gold yields no matches for alerts outside its southern footprint).
 - **Available columns:** Gaia DR3 carries astrometric columns (parallax, proper motion) that DES/DELVE/SkyMapper lack; DES and DELVE carry shape (`BDF_*`) and photo-z (`DNF_*`) columns Gaia/SkyMapper lack; DELVE drops DES's `Y` band (4 bands instead of 5); SkyMapper DR4 exposes only PSF photometry across `u v g r i z`, no shape or photo-z. Per-catalog `payload_columns` reflects these differences directly — see `docs/references/<catalog>-columns.md` for authoritative per-catalog column lists.
 - **Matching mode:** the Euclid catalogs keep every source within the radius (up to 10 per alert); the others keep only the nearest (see §7.2).
-- **Margin caches:** Gaia DR3, DES Y6 Gold and the Euclid catalogs ship margin caches; DELVE DR3 Gold and SkyMapper DR4 do not (see §7.1 *Margin Caches and Edge Effects* for the table and impact).
+- **Margin caches:** Gaia DR3, DES Y6 Gold, SkyMapper DR4 and the Euclid catalogs ship margin caches; DELVE DR3 Gold does not (see §7.1 *Margin Caches and Edge Effects* for the table and impact).
 
 For depth on the value-coercion at the publish boundary (numpy/pandas → JSON-native, missing-value handling), see [`docs/solutions/design-patterns/coerce-numpy-pandas-scalars-to-json.md`](docs/solutions/design-patterns/coerce-numpy-pandas-scalars-to-json.md).
 

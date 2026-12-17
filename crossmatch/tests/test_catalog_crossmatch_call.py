@@ -104,3 +104,58 @@ def test_all_catalog_under_its_cap_is_returned_unchanged(opened, monkeypatch):
 
     assert sorted(result["source_id"]) == ["a", "b", "c"]
     assert warnings == []
+
+
+def _margin_warnings(caught):
+    return [
+        w
+        for w in caught
+        if issubclass(w.category, RuntimeWarning)
+        and "does not have a margin cache" in str(w.message)
+    ]
+
+
+def _crossmatch_without_margin(monkeypatch, cfg):
+    """Crossmatch real in-memory LSDB catalogs; the right one has no margin."""
+    import warnings
+
+    import lsdb
+
+    right = lsdb.from_dataframe(
+        pd.DataFrame({"source_id": [1, 2], "ra": [10.0, 20.0], "dec": [0.0, 5.0]}),
+        ra_column="ra",
+        dec_column="dec",
+        margin_threshold=None,
+    )
+    assert right.margin is None
+    monkeypatch.setattr(catalog_mod.lsdb, "open_catalog", lambda *a, **k: right)
+    alerts = lsdb.from_dataframe(
+        pd.DataFrame(
+            {"lsst_diaObject_diaObjectId": [7], "ra_deg": [10.0], "dec_deg": [0.0]}
+        ),
+        ra_column="ra_deg",
+        dec_column="dec_deg",
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = crossmatch_alerts(alerts, cfg)
+    return result, _margin_warnings(caught)
+
+
+@override_settings(CROSSMATCH_RADIUS_ARCSEC=1.0)
+def test_a_catalog_known_to_have_no_margin_does_not_log_the_margin_warning(
+    monkeypatch,
+):
+    result, margin_warnings = _crossmatch_without_margin(
+        monkeypatch, _cfg(no_margin=True)
+    )
+    assert margin_warnings == []
+    assert list(result["source_id"]) == [1]
+
+
+@override_settings(CROSSMATCH_RADIUS_ARCSEC=1.0)
+def test_any_other_catalog_without_a_margin_still_logs_the_margin_warning(
+    monkeypatch,
+):
+    _, margin_warnings = _crossmatch_without_margin(monkeypatch, _cfg())
+    assert len(margin_warnings) == 1

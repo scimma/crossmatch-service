@@ -1,6 +1,7 @@
 """Generic LSDB HATS catalog crossmatch."""
 
 import time
+import warnings
 
 import hats
 import lsdb
@@ -414,13 +415,23 @@ def crossmatch_alerts(alerts_catalog, catalog_config):
 
     def _read():
         catalog = _get_catalog(catalog_config)
-        matches = alerts_catalog.crossmatch(
-            catalog,
-            n_neighbors=n_neighbors,
-            radius_arcsec=settings.CROSSMATCH_RADIUS_ARCSEC,
-            suffixes=('_alert', '_catalog'),
-            suffix_method='overlapping_columns',
-        )
+        with warnings.catch_warnings():
+            if catalog_config.get('no_margin'):
+                # The copy publishes no margin (design doc 7.1); lsdb would
+                # warn on every batch. Scoped to this catalog so a catalog
+                # that loses its margin still warns.
+                warnings.filterwarnings(
+                    'ignore',
+                    message='Right catalog does not have a margin cache',
+                    category=RuntimeWarning,
+                )
+            matches = alerts_catalog.crossmatch(
+                catalog,
+                n_neighbors=n_neighbors,
+                radius_arcsec=settings.CROSSMATCH_RADIUS_ARCSEC,
+                suffixes=('_alert', '_catalog'),
+                suffix_method='overlapping_columns',
+            )
         return matches.compute()
 
     result = _read_with_retry(_read, catalog_config['name'])
