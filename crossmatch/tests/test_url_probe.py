@@ -83,13 +83,26 @@ def test_a_failing_url_past_the_threshold_becomes_long_failed():
 def test_a_probe_success_on_a_fallback_never_fails_back():
     DatabaseUrlState().attempt_order(GAIA)
     DatabaseUrlState().record_failure(GAIA, 'https://slac/g', 'retries_exhausted')
-    DatabaseUrlState().record_read_success(GAIA, 'https://uw/g')
+    DatabaseUrlState().record_read_success(GAIA, 'https://uw/g', timezone.now())
 
     with mock.patch.object(probe_mod, 'probe_url'):
         probe_mod.probe_and_record('gaia', 'https://slac/g')
 
     assert _row('gaia', 'https://uw/g').is_current
     assert _row('gaia', 'https://slac/g').failing_since is None
+
+
+@override_settings(CROSSMATCH_CATALOGS=[GAIA])
+def test_a_batch_failure_during_a_probe_is_not_cleared_by_the_probe():
+    _fail('gaia', 'https://uw/g', since=timezone.now() - timedelta(minutes=5))
+
+    def batch_fails_meanwhile(cfg, url):
+        DatabaseUrlState().record_failure(GAIA, url, 'retries_exhausted')
+
+    with mock.patch.object(probe_mod, 'probe_url', side_effect=batch_fails_meanwhile):
+        probe_mod.probe_and_record('gaia', 'https://uw/g')
+
+    assert _row('gaia', 'https://uw/g').failing_since is not None
 
 
 @override_settings(CROSSMATCH_CATALOGS=[GAIA, SKY])

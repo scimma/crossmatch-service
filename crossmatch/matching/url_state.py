@@ -47,8 +47,17 @@ def _is_failing(row) -> bool:
     return bool(row.failing_since or row.long_failed)
 
 
+def _after(moment: datetime | None, started_at: datetime) -> bool:
+    """Whether ``moment`` is set and later than ``started_at``."""
+    return moment is not None and moment > started_at
+
+
 class InMemoryUrlState:
     """URL order without shared state: the configured order, nothing recorded."""
+
+    def now(self) -> datetime:
+        """The current time, for stamping when a read starts."""
+        return timezone.now()
 
     def attempt_order(self, catalog_config: dict) -> list[str]:
         """The configured URLs in list order.
@@ -72,7 +81,9 @@ class InMemoryUrlState:
         """
         return catalog_urls(catalog_config)[0]
 
-    def record_read_success(self, catalog_config: dict, url: str) -> None:
+    def record_read_success(
+        self, catalog_config: dict, url: str, started_at: datetime
+    ) -> None:
         """Ignore a read success."""
 
     def record_failure(self, catalog_config: dict, url: str, reason: str) -> None:
@@ -95,6 +106,14 @@ class DatabaseUrlState:
 
     def __init__(self, now: Callable[[], datetime] = timezone.now):
         self._now = now
+
+    def now(self) -> datetime:
+        """The store's current time, for stamping when a read or probe starts.
+
+        Returns:
+            The time from the store's clock.
+        """
+        return self._now()
 
     def attempt_order(self, catalog_config: dict) -> list[str]:
         """The order a batch tries the catalog's URLs in.
@@ -141,31 +160,56 @@ class DatabaseUrlState:
         """
         return [row.url for row in self._reconcile(catalog_config) if _is_failing(row)]
 
-    def record_read_success(self, catalog_config: dict, url: str) -> None:
+    def record_read_success(
+        self, catalog_config: dict, url: str, started_at: datetime
+    ) -> None:
         """A batch read from ``url`` worked: end its outage and make it current.
+
+        A read is too old to change anything when ``url`` failed after it
+        started, and too old to switch when another worker switched the
+        catalog after it started, so two batches reading one catalog at once
+        never switch back to a copy that just failed.
 
         Args:
             catalog_config: The catalog's ``CROSSMATCH_CATALOGS`` entry.
             url: The URL that served the read.
+            started_at: When the read started, from :meth:`now`.
         """
         with transaction.atomic():
             rows = self._locked(catalog_config)
+            if self._superseded(catalog_config, rows, url, started_at, 'read'):
+                return
             row = self._recover(catalog_config, rows, url)
-            if row is not None and not row.is_current:
-                self._switch(catalog_config, rows, row)
+            if row is None or row.is_current:
+                return
+            if any(_after(r.became_current_at, started_at) for r in rows):
+                logger.info(
+                    'Catalog switched during the read; not switching again',
+                    catalog=catalog_config['name'],
+                    url=url,
+                )
+                return
+            self._switch(catalog_config, rows, row)
 
-    def record_probe_success(self, catalog_config: dict, url: str) -> None:
+    def record_probe_success(
+        self, catalog_config: dict, url: str, started_at: datetime
+    ) -> None:
         """A probe of ``url`` worked: end its outage, never failing back.
 
         The URL becomes current only when the current URL is itself failing or
         long-failed, so a recovered copy never takes over from a working one.
+        A probe is too old to change anything when ``url`` failed after it
+        started.
 
         Args:
             catalog_config: The catalog's ``CROSSMATCH_CATALOGS`` entry.
             url: The probed URL.
+            started_at: When the probe started, from :meth:`now`.
         """
         with transaction.atomic():
             rows = self._locked(catalog_config)
+            if self._superseded(catalog_config, rows, url, started_at, 'probe'):
+                return
             row = self._recover(catalog_config, rows, url)
             if row is None or row.is_current:
                 return
@@ -188,6 +232,10 @@ class DatabaseUrlState:
                 return
             if row.failing_since is None:
                 row.failing_since = now
+            # The time was taken before the lock, so a report that waited on it
+            # can be older than one already recorded.
+            if not _after(row.last_failure_at, now):
+                row.last_failure_at = now
             row.last_failure_reason = reason
             threshold = settings.CROSSMATCH_CATALOG_LONG_FAILED_SECONDS
             if (
@@ -274,6 +322,28 @@ class DatabaseUrlState:
     @staticmethod
     def _row(rows: list, url: str):
         return next((row for row in rows if row.url == url), None)
+
+    def _superseded(
+        self,
+        catalog_config: dict,
+        rows: list,
+        url: str,
+        started_at: datetime,
+        kind: str,
+    ) -> bool:
+        """Whether ``url`` failed after a read or probe of it started."""
+        row = self._row(rows, url)
+        if row is None or not _after(row.last_failure_at, started_at):
+            return False
+        logger.info(
+            'Catalog URL failed after this success began; ignoring the success',
+            catalog=catalog_config['name'],
+            url=url,
+            kind=kind,
+            started_at=started_at.isoformat(),
+            last_failure_at=row.last_failure_at.isoformat(),
+        )
+        return True
 
     def _recover(self, catalog_config: dict, rows: list, url: str):
         """End ``url``'s failure period, logging a recovery from long-failed."""

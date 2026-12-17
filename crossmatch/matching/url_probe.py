@@ -85,6 +85,7 @@ def probe_and_record(catalog_name: str, url: str) -> None:
         )
         return
     state = DatabaseUrlState()
+    started_at = state.now()
     try:
         probe_url(catalog_config, url)
     except SoftTimeLimitExceeded:
@@ -100,4 +101,4 @@ def probe_and_record(catalog_name: str, url: str) -> None:
         state.record_failure(catalog_config, url, 'probe_failed')
         return
     logger.info('Catalog URL probe succeeded', catalog=catalog_name, url=url)
-    state.record_probe_success(catalog_config, url)
+    state.record_probe_success(catalog_config, url, started_at)

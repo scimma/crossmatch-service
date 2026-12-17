@@ -13,6 +13,7 @@ from unittest import mock
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
 from django.test import override_settings
+from django.utils import timezone
 
 import matching.catalog as catalog_mod
 from matching.failover import (
@@ -20,6 +21,7 @@ from matching.failover import (
     CatalogUrlsUnavailable,
     read_with_failover,
 )
+from matching.url_state import DatabaseUrlState
 
 GAIA = {
     'name': 'gaia',
@@ -49,7 +51,10 @@ class RecordingState:
             raise RuntimeError('state store down')
         self.calls.append((name, *args))
 
-    def record_read_success(self, cfg, url):
+    def now(self):
+        return timezone.now()
+
+    def record_read_success(self, cfg, url, started_at):
         self._record('success', url)
 
     def record_failure(self, cfg, url, reason):
@@ -324,3 +329,16 @@ def test_a_fallback_read_on_dask_does_not_replay_the_failed_copys_error(tmp_path
     assert served['hats_url'] == 'https://uw/g'
     assert len(result) == len(df)
     assert state.calls[0][:2] == ('failure', 'https://slac/g')
+
+
+@pytest.mark.django_db
+def test_a_failure_recorded_during_the_read_is_not_cleared_by_its_success():
+    state = DatabaseUrlState()
+    state.attempt_order(GAIA)
+
+    def read(cfg):
+        DatabaseUrlState().record_failure(GAIA, cfg['hats_url'], 'retries_exhausted')
+        return 'df'
+
+    assert read_with_failover(GAIA, state, read)[0] == 'df'
+    assert state.failing_urls(GAIA) == ['https://slac/g']

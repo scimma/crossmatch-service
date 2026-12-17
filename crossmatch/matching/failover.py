@@ -83,6 +83,7 @@ def read_with_failover(catalog_config: dict, url_state, read: Callable[[dict], o
     for url in order:
         served = {**catalog_config, 'hats_url': url}
         started = time.monotonic()
+        read_started_at = url_state.now()
         try:
             result = read(served)
         except SoftTimeLimitExceeded:
@@ -127,7 +128,7 @@ def read_with_failover(catalog_config: dict, url_state, read: Callable[[dict], o
             raise CatalogCopyMismatch(
                 f'{name}: copy at {url} does not match: {exc}'
             ) from exc
-        url_state.record_read_success(catalog_config, url)
+        url_state.record_read_success(catalog_config, url, read_started_at)
         logger.info('Catalog read served', catalog=name, url=url)
         return result, served
 
