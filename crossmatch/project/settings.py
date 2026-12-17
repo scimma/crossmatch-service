@@ -193,6 +193,19 @@ CROSSMATCH_CATALOGS = [
         'name': 'gaia_dr3',
         'hats_url': GAIA_HATS_URL,
         'release': GAIA_RELEASE,
+        'credit': {
+            'text': (
+                'Gaia DR3 (ESA/Gaia/DPAC). Cite Gaia Collaboration et al. (2016), '
+                '"The Gaia mission", and Gaia Collaboration et al. (2023), "Gaia '
+                'DR3: Summary of the contents and survey properties", and '
+                'acknowledge per the Gaia DR3 credit and citation instructions. '
+                'HATS copy published by STScI/MAST.'
+            ),
+            'url': (
+                'https://gea.esac.esa.int/archive/documentation/GDR3'
+                '/Miscellaneous/sec_credit_and_citation_instructions/'
+            ),
+        },
         'footprint_moc_order': GAIA_FOOTPRINT_MOC_ORDER,
         'source_id_column': 'source_id',
         'ra_column': 'ra',
@@ -248,6 +261,14 @@ CROSSMATCH_CATALOGS = [
         'name': 'des_y6_gold',
         'hats_url': DES_HATS_URL,
         'release': DES_RELEASE,
+        'credit': {
+            'text': (
+                'This project used public archival data from the Dark Energy Survey'
+                ' (DES). DES Y6 Gold; acknowledge per the DES data access page. '
+                'HATS copy published by STScI/MAST.'
+            ),
+            'url': 'https://www.darkenergysurvey.org/the-des-project/data-access/',
+        },
         'footprint_moc_order': DES_FOOTPRINT_MOC_ORDER,
         'source_id_column': 'COADD_OBJECT_ID',
         'ra_column': 'RA',
@@ -287,6 +308,15 @@ CROSSMATCH_CATALOGS = [
         'name': 'delve_dr3_gold',
         'hats_url': DELVE_HATS_URL,
         'release': DELVE_RELEASE,
+        'credit': {
+            'text': (
+                'DECam Local Volume Exploration Survey (DELVE) DR3 Gold '
+                '(Drlica-Wagner et al., in prep), based on data from the Dark '
+                'Energy Camera (DECam); acknowledge per the Astro Data Lab DELVE '
+                'page. HATS copy published by STScI/MAST.'
+            ),
+            'url': 'https://datalab.noirlab.edu/data/delve',
+        },
         # Published as a bare catalog with no margin (checked 2026-12-17, #157):
         # crossmatch_alerts silences lsdb's per-batch margin warning for it.
         'no_margin': True,
@@ -328,6 +358,14 @@ CROSSMATCH_CATALOGS = [
         'name': 'skymapper_dr4',
         'hats_url': SKYMAPPER_HATS_URL,
         'release': SKYMAPPER_RELEASE,
+        'credit': {
+            'text': (
+                'SkyMapper Southern Survey DR4 (Onken et al. 2024, PASA, 41, 61; '
+                'doi:10.25914/5M47-S621); acknowledge per the SkyMapper citation '
+                'guidelines. HATS copy published by LSDB at data.lsdb.io.'
+            ),
+            'url': 'https://skymapper.anu.edu.au/how-to-cite/',
+        },
         'footprint_moc_order': SKYMAPPER_FOOTPRINT_MOC_ORDER,
         # The collection's point_map.fits (HEALPix order 12, 1.6 GB) needs about
         # 6 GB to decode; open without it and take coverage from the order-6
@@ -371,6 +409,19 @@ if GAIA_DR4_ENABLED:
         'name': 'gaia_dr4',
         'hats_url': GAIA_DR4_HATS_URL,
         'release': GAIA_DR4_RELEASE,
+        'credit': {
+            'text': (
+                'Gaia DR4 (ESA/Gaia/DPAC). Cite Gaia Collaboration et al. (2016), '
+                '"The Gaia mission", and Gaia Collaboration et al. (2026), "Gaia '
+                'Data Release 4: content and properties", and acknowledge per the '
+                'Gaia DR4 credit and citation instructions. HATS copy published by '
+                'LSDB at data.lsdb.io.'
+            ),
+            'url': (
+                'https://gea.esac.esa.int/archive/documentation/GDR4'
+                '/Miscellaneous/sec_credit_and_citation_instructions/'
+            ),
+        },
         'footprint_moc_order': GAIA_DR4_FOOTPRINT_MOC_ORDER,
         'source_id_column': 'source_id',
         'ra_column': 'ra',

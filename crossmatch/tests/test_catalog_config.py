@@ -45,6 +45,7 @@ import sys
 from pathlib import Path
 
 from matching.catalog import _ALERT_COLUMNS
+from tests.switched_catalogs import catalogs_switched_on
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 EUCLID = ("euclid_dr1_mer_deep", "euclid_dr1_mer_wide")
@@ -560,3 +561,21 @@ def test_unparseable_euclid_mode_switch_is_refused():
     assert result.returncode != 0
     assert "ImproperlyConfigured" in result.stderr
     assert "EUCLID_DR1_MER_WIDE_MODE_ENABLED" in result.stderr
+
+
+def test_every_catalog_carries_a_credit_line_with_a_link():
+    # Every survey asks users of its data to acknowledge it, and /catalogs is
+    # where the service does (#158). Off-by-default catalogs are switched on
+    # so a new catalog cannot ship without a credit line.
+    catalogs = catalogs_switched_on(
+        "GAIA_DR4",
+        "ROMAN_RAPID_RALLY",
+        "EUCLID_DR1_MER_DEEP_MODE",
+        "EUCLID_DR1_MER_WIDE_MODE",
+    )
+    names = {c["name"] for c in catalogs}
+    assert {"gaia_dr3", "gaia_dr4", "des_y6_gold", "delve_dr3_gold"} <= names
+    for cat in catalogs:
+        credit = cat.get("credit") or {}
+        assert credit.get("text", "").strip(), cat["name"]
+        assert credit.get("url", "").startswith("https://"), cat["name"]

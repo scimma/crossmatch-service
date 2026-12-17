@@ -1034,7 +1034,7 @@ Planned future catalogs:
 
 - **Pan-STARRS1 (PS1)**
 
-Adding a new catalog requires: a new entry in `CROSSMATCH_CATALOGS` with `name`/`hats_url`/`source_id_column`/`ra_column`/`dec_column`/`payload_columns` (the latter declared in upstream-native case and validated against `docs/references/<catalog>-columns.md`); the corresponding `{CATALOG}_HATS_URL` env var; and a new `docs/references/<catalog>-columns.md` capturing the authoritative column list. No changes to the core ingestion, queueing, matching logic, or deployment architecture are needed.
+Adding a new catalog requires: a new entry in `CROSSMATCH_CATALOGS` with `name`/`hats_url`/`source_id_column`/`ra_column`/`dec_column`/`payload_columns` (the latter declared in upstream-native case and validated against `docs/references/<catalog>-columns.md`); a `credit` (`text` plus an https `url`) taken from the survey's own acknowledgement and citation instructions, shown on `/catalogs` (a config test fails for an entry without one); the corresponding `{CATALOG}_HATS_URL` env var; and a new `docs/references/<catalog>-columns.md` capturing the authoritative column list. No changes to the core ingestion, queueing, matching logic, or deployment architecture are needed.
 
 ### 7.4 Dask Cluster Requirements
 
