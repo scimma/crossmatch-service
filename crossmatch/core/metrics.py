@@ -187,7 +187,8 @@ def zero_ingest_series(broker: str) -> None:
     """Create a broker consumer's ingest counter series at zero.
 
     Same reason as :func:`zero_worker_series`. The last-success gauge is left
-    alone: BrokerSilent reads its absence as "never ingested".
+    alone: AllBrokersSilent counts only a recent value, so its absence already
+    means "never ingested".
 
     Args:
         broker: Broker name, as passed to :func:`record_ingest_success`.

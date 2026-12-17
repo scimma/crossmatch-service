@@ -73,8 +73,8 @@ worker series and each consumer's ingest counter series at zero at startup, befo
 `crossmatch/core/metrics.py`, called from `_start_worker_metrics` (the
 `worker_init` hook in `crossmatch/project/celery.py`) and from each
 `run_*_ingest` management command. The last-success gauge is deliberately not
-zeroed, because `BrokerSilent` reads its absence as "never ingested"
-(`zero_ingest_series` docstring).
+zeroed: `AllBrokersSilent` counts only a recent last-success value, so its
+absence already means "never ingested" (`zero_ingest_series` docstring).
 
 **Cause 2: the worker deleted its own open metrics file.** In multiprocess
 mode every process writes its values to `<type>_<pid>.db` in

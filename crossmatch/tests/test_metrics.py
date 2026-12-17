@@ -143,7 +143,8 @@ def test_zero_worker_series_exposes_each_series_before_any_event():
 
 def test_zero_ingest_series_leaves_the_last_success_gauge_absent():
     """The ingest counters start at zero, but the last-success gauge stays
-    absent: BrokerSilent reads its absence as a broker that never ingested."""
+    absent: AllBrokersSilent counts only a recent value, so its absence means
+    a broker that never ingested."""
     metrics.zero_ingest_series("zero_series_broker")
     body = _body()
 
