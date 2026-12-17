@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- A worker's or consumer's first counted event after a restart no longer goes unseen by Prometheus. Labeled counter series used to appear only at their first event, already counted, and `increase()` takes a new series' first sample as its baseline. On 2026-12-17 this made a DEV worker's first publish since its restart (911 notifications) read as none and fired a false `CrossmatchPublishStalled`. The Celery worker now creates its publish, batch, record-failure and per-catalog match and skip series at zero when it starts, and each broker consumer does the same for its ingest counter. The same change means the first publish failure, batch failure or catalog skip after a restart now counts toward `CrossmatchPublishFailing`, `CrossmatchBatchesFailing` and `CrossmatchCatalogSkipped`; before, it was missed. The last-success gauge is still created only by a real ingest, because `BrokerSilent` relies on its absence.
+
 ## [0.26.0] - 2026-12-16
 
 ### Added

@@ -114,3 +114,62 @@ def test_multiprocess_render_aggregates(tmp_path, monkeypatch):
     body = payload.decode()
 
     assert 'crossmatch_batches_total{result="completed"} 5.0' in body
+
+
+def _body():
+    return metrics.render_metrics()[1].decode()
+
+
+def test_zero_worker_series_exposes_each_series_before_any_event():
+    """Each worker counter series is exported from start, so the first event
+    after a restart is an increase Prometheus can see (2026-12-17 false
+    CrossmatchPublishStalled)."""
+    metrics.zero_worker_series(["zero_series_catalog"])
+    body = _body()
+
+    assert 'crossmatch_matches_total{catalog="zero_series_catalog"} 0.0' in body
+    assert 'crossmatch_catalog_skips_total{catalog="zero_series_catalog"} 0.0' in body
+    for line in (
+        'crossmatch_notifications_published_total{result="success"}',
+        'crossmatch_notifications_published_total{result="failure"}',
+        'crossmatch_batches_total{result="completed"}',
+        'crossmatch_batches_total{result="failed"}',
+        'crossmatch_record_failures_total{reason="build_failed"}',
+        'crossmatch_record_failures_total{reason="missing_table"}',
+        'crossmatch_record_failures_total{reason="write_failed"}',
+    ):
+        assert line in body
+
+
+def test_zero_ingest_series_leaves_the_last_success_gauge_absent():
+    """The ingest counters start at zero, but the last-success gauge stays
+    absent: BrokerSilent reads its absence as a broker that never ingested."""
+    metrics.zero_ingest_series("zero_series_broker")
+    body = _body()
+
+    assert (
+        'crossmatch_alerts_ingested_total{broker="zero_series_broker",result="new"} 0.0'
+        in body
+    )
+    assert (
+        'crossmatch_alerts_ingested_total{broker="zero_series_broker",result="duplicate"} 0.0'
+        in body
+    )
+    assert (
+        'crossmatch_alert_last_success_timestamp_seconds{broker="zero_series_broker"}'
+        not in body
+    )
+
+
+def test_worker_start_zeroes_series_for_configured_catalogs(settings, monkeypatch):
+    """The worker_init hook creates the per-catalog series for the catalogs in
+    service before serving metrics."""
+    from project import celery as celery_module
+
+    monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
+    monkeypatch.setattr(metrics, "start_metrics_server", lambda: 0)
+    settings.CROSSMATCH_CATALOGS = [{"name": "worker_start_catalog"}]
+
+    celery_module._start_worker_metrics()
+
+    assert 'crossmatch_matches_total{catalog="worker_start_catalog"} 0.0' in _body()

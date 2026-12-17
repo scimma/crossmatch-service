@@ -22,7 +22,7 @@ so the same module works unchanged in both contexts.
 
 import os
 import time
-from typing import Tuple
+from typing import Iterable, Tuple
 
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -145,6 +145,55 @@ def record_ingest_success(broker: str, result: str) -> None:
     """
     ALERTS_INGESTED.labels(broker=broker, result=result).inc()
     INGEST_LAST_SUCCESS.labels(broker=broker).set(time.time())
+
+
+#: Label values the Celery worker's counters can take, other than catalog names.
+#: Created at zero on start so the first event after a restart is counted (see
+#: :func:`zero_worker_series`).
+_WORKER_LABEL_VALUES = (
+    (NOTIFICATIONS_PUBLISHED, "result", ("success", "failure")),
+    (CROSSMATCH_BATCHES, "result", ("completed", "failed")),
+    (
+        CROSSMATCH_RECORD_FAILURES,
+        "reason",
+        ("build_failed", "missing_table", "write_failed"),
+    ),
+)
+
+
+def zero_worker_series(catalog_names: Iterable[str]) -> None:
+    """Create the Celery worker's counter series at zero.
+
+    A labeled series otherwise first appears with its first event already
+    counted, and Prometheus ``increase()`` treats that first sample as the
+    baseline, so the event is lost. On 2026-12-17 a worker's first publish since
+    its restart (911 notifications) read as no publish at all and fired
+    CrossmatchPublishStalled for seven minutes. Call once per worker start,
+    before any task runs.
+
+    Args:
+        catalog_names: The configured catalog names, for the per-catalog
+            match and skip counters.
+    """
+    for counter, label, values in _WORKER_LABEL_VALUES:
+        for value in values:
+            counter.labels(**{label: value})
+    for name in catalog_names:
+        CROSSMATCH_MATCHES.labels(catalog=name)
+        CATALOG_SKIPS.labels(catalog=name)
+
+
+def zero_ingest_series(broker: str) -> None:
+    """Create a broker consumer's ingest counter series at zero.
+
+    Same reason as :func:`zero_worker_series`. The last-success gauge is left
+    alone: BrokerSilent reads its absence as "never ingested".
+
+    Args:
+        broker: Broker name, as passed to :func:`record_ingest_success`.
+    """
+    for result in ("new", "duplicate"):
+        ALERTS_INGESTED.labels(broker=broker, result=result)
 
 
 def _multiprocess_registry() -> CollectorRegistry:
