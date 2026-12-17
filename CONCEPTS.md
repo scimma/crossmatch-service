@@ -85,8 +85,8 @@ check that a Broker has gone silent, count Deliveries rather than Alerts.
 
 ### Broker
 An upstream service that delivers the Vera C. Rubin Observatory alert stream — ANTARES,
-Lasair, Pitt-Google, Babamul, and Fink. Pitt-Google, Babamul, and Fink are switched per
-cluster (`PITTGOOGLE_ENABLED`, `BABAMUL_ENABLED`, `FINK_ENABLED`). Only enabled Brokers
+Lasair, Pitt-Google, Babamul, and Fink. Pitt-Google, Babamul, and Fink are switched on or
+off per cluster. Only enabled Brokers
 are named as *current* Brokers: the Brokers page, the reliability cuts, the chat connector. A switched-off
 Broker's past **Deliveries** still count in summaries and lookups.
 Each Broker has its own ingestion and normalization path that
@@ -195,3 +195,7 @@ succeeds for any CILogon user; the Roster is what grants access.
 - "diaObjectId" alone means Rubin's identifier (the **diaObjectId** entry). Roman's RAPID
   pipeline also names its transient objects diaObjects with a `diaObjectId`; that value is
   a Roman identifier carried inside a Roman RAPID **Match**, unrelated to the Rubin one.
+- "Alert" alone means a Rubin transient alert (the **Alert** entry). An operator
+  notification from the service's own monitoring, such as a Broker going silent or
+  publishing stalling, is a *pipeline alert*; the two are unrelated, and a pipeline alert
+  can fire while no Rubin Alerts arrive at all.
