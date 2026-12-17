@@ -33,7 +33,9 @@ def _start_worker_metrics(**kwargs):
     would double-count. Without the env var (e.g. local dev) it degrades to the
     parent's in-process registry.
     """
-    from core.metrics import start_metrics_server
+    from django.conf import settings
+
+    from core.metrics import start_metrics_server, zero_worker_series
 
     mp_dir = os.environ.get('PROMETHEUS_MULTIPROC_DIR')
     if mp_dir and os.path.isdir(mp_dir):
@@ -42,6 +44,8 @@ def _start_worker_metrics(**kwargs):
                 os.remove(path)
             except OSError:
                 pass
+    # After the clear, so the zero series land in this parent's fresh file.
+    zero_worker_series(c['name'] for c in settings.CROSSMATCH_CATALOGS)
     start_metrics_server()
 
 
