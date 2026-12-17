@@ -67,7 +67,9 @@ observation time, not by when the service ingested it; "last night" means the mo
 night whose observing has begun (the date rolls over at 12:00 UTC, but a night counts as
 begun only from about 23:00 UTC, when observing starts in Chile). Any night can still gain
 Alerts when a broker first delivers an object detected earlier; a recent night is flagged
-provisional while most of that growth is still expected.
+provisional while most of that growth is still expected. A night is *observed* when
+Alerts belong to it by observation time; on a night Rubin did not observe, a Broker's
+silence is expected, not a fault.
 
 ### Observation-time basis
 How an Alert's stored observation time was obtained, recorded at its first delivery:

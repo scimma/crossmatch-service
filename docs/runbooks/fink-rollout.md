@@ -621,41 +621,27 @@ env entry under `web.env` in `templates/_helpers.yaml`:
 If no pattern works, set the value to `""`; the service then offers no Fink
 link. Do this before Step 10.
 
-## Step 9: decide on `BrokerSilent`
+## Step 9: check `BrokerSilent` for Fink
 
-`BrokerSilent` (gitops `apps/monitoring/templates/prometheusrule-pipeline.yaml`)
-compares every `*-consumer` StatefulSet except `babamul-consumer`, so it covers
-`fink-consumer` with no change. It fires when a broker has had no successful
-ingest (a new or a duplicate delivery) for 3 hours while another broker keeps
-delivering. Babamul is excluded because its topics and the service-side cut can
-leave long stretches with nothing that passes. Fink is also cut by the service,
-so check whether the same happens.
+No rule change is needed. `BrokerSilent` (gitops
+`apps/monitoring/templates/prometheusrule-pipeline.yaml`) is a morning-after
+check: once a day, from 13:00Z, it flags any deployed consumer, Fink and Babamul
+included, that delivered nothing for a night Rubin observed or stopped
+partway through it. A consumer created during the day is not judged until it
+has run through a whole night's delivery window. Its settings and their
+calibration are under `alerts.pipeline.brokerSilentCheck` in the gitops
+`apps/monitoring/values.yaml`.
 
-From the DEV night (with the port-forward from Step 6):
+After the first full DEV night (with the port-forward from Step 6):
 
 ```bash
-promq 'max_over_time(ALERTS{alertname="BrokerSilent",broker="fink"}[16h])'
-promr 'sum(increase(crossmatch_alerts_ingested_total{broker="fink"}[1h]))'
-promr 'sum(increase(crossmatch_fink_messages_total{outcome="below_cut"}[1h]))'
+promq 'max_over_time(ALERTS{alertname="BrokerSilent",broker="fink"}[24h])'
 ```
 
-- No result from the first query (the alert never went pending or firing for
-  Fink), and Fink ingested something in every hour of the night: leave the rule
-  as it is.
-- `BrokerSilent` went pending or firing for Fink while Fink messages kept
-  arriving (`below_cut` non-zero) and the lag stayed near zero: Fink had a
-  legitimate quiet stretch. Exclude it, as Babamul is.
-- It fired while the consumer was stuck (no messages at all, lag climbing, or
-  error lines): that is a true alarm. Fix the consumer; do not exclude Fink.
-
-To exclude Fink, in `prometheusrule-pipeline.yaml` change all three
-`statefulset!="babamul-consumer"` matchers to
-`statefulset!~"babamul-consumer|fink-consumer"` and the one
-`broker!="babamul"` to `broker!~"babamul|fink"`, update the comment above
-`BrokerSilent`, and add a `fink-consumer` case to
-`ci/alert-rule-tests/pipeline.test.yaml` modeled on the "babamul and
-scaled-to-zero consumers are never compared" case. The `alert-rules` job must
-pass on the MR.
+- No result: the check judged Fink's night and found it delivering. Nothing to
+  do.
+- A result: the Fink consumer missed the night or stopped partway. That is a
+  true alarm; fix the consumer (Steps 6 and 7) rather than changing the rule.
 
 ## Step 10: promote to PROD
 
@@ -805,3 +791,6 @@ override is needed.
 ### Step 9: `BrokerSilent` (2026-12-16): keep Fink in the rule
 
 `fink-consumer` stays covered by `BrokerSilent`, with no change to the rule.
+
+Superseded on 2026-12-17: `BrokerSilent` became a morning-after check that
+covers every deployed consumer; see Step 9.

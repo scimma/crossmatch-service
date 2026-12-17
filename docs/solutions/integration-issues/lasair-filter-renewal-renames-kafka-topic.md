@@ -6,7 +6,7 @@ module: crossmatch/brokers
 problem_type: integration_issue
 component: background_job
 symptoms:
-  - "BrokerSilent (broker=lasair) fires while ANTARES, Pitt-Google and Babamul keep delivering"
+  - "BrokerSilent (broker=lasair) fires the morning after a night Rubin observed while the other brokers delivered"
   - "No new alert_deliveries rows with broker='lasair' on DEV and PROD, both stopping at the same instant"
   - "lasair-consumer-0 stays Running and Ready with no restarts and no [error] lines"
   - "Consumer log shows only rdkafka SESSTMOUT/REQTMOUT heartbeat and fetch timeouts to lasair-lsst-kafka_pub.lsst.ac.uk:9092"
@@ -27,7 +27,7 @@ In December 2026 the filter `SCiMMA_reliability_moderate` (filter 384, Lasair ac
 
 ## Symptoms
 
-- `BrokerSilent` for `broker="lasair"` while the other brokers deliver.
+- `BrokerSilent` for `broker="lasair"` the morning after a night Rubin observed. (Before 2026-12-17 the rule fired within hours, while another broker kept delivering.)
 - The last Lasair delivery is at the same instant on DEV and PROD. That points at the topic, not at one cluster.
 - The consumer looks healthy. Its only log lines are rdkafka heartbeat and fetch timeouts, which an idle topic produces. They are noise, not the cause.
 
