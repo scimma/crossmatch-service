@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-17
+
 ### Fixed
 
 - A worker's or consumer's first counted event after a restart no longer goes unseen by Prometheus. Labeled counter series used to appear only at their first event, already counted, and `increase()` takes a new series' first sample as its baseline. On 2026-12-17 this made a DEV worker's first publish since its restart (911 notifications) read as none and fired a false `CrossmatchPublishStalled`. The Celery worker now creates its publish, batch, record-failure and per-catalog match and skip series at zero when it starts, and each broker consumer does the same for its ingest counter. The same change means the first publish failure, batch failure or catalog skip after a restart now counts toward `CrossmatchPublishFailing`, `CrossmatchBatchesFailing` and `CrossmatchCatalogSkipped`; before, it was missed. The last-success gauge is still created only by a real ingest, because `BrokerSilent` relies on its absence.
@@ -373,7 +375,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.26.1...HEAD
+[0.26.1]: https://github.com/scimma/crossmatch-service/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/scimma/crossmatch-service/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/scimma/crossmatch-service/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/scimma/crossmatch-service/compare/v0.23.0...v0.24.0
