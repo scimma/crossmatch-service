@@ -471,6 +471,9 @@ class CatalogUrlHealth(models.Model):
     failing_since = models.DateTimeField(null=True)
     # TEXT NULL    why the copy last failed (e.g. 'retries_exhausted', 'time_limit')
     last_failure_reason = models.TextField(null=True)
+    # TIMESTAMPTZ NULL    when the copy last failed; a read or probe that started
+    #                     before it is too old to clear the failure
+    last_failure_at = models.DateTimeField(null=True)
     # BOOLEAN NOT NULL    failing longer than the long-failed threshold
     long_failed = models.BooleanField(null=False, default=False)
     # TIMESTAMPTZ NULL    when a switch made this copy current; NULL if never switched to

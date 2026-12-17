@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- Catalog failover no longer switches back to a copy that just failed when two reads of one catalog overlap (#159). A successful read or probe that started before a newer failure of its copy is now ignored, and a read that started before another worker switched the catalog no longer switches it again. Each copy's row in `catalog_url_health` records when it last failed in a new `last_failure_at` column (migration `0016`, applied at consumer start as usual).
+
 ## [0.26.2] - 2026-12-17
 
 ### Fixed
