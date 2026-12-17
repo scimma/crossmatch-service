@@ -28,10 +28,15 @@ def _start_worker_metrics(**kwargs):
 
     Prefork forks child processes after this fires; with PROMETHEUS_MULTIPROC_DIR
     set each child writes metric files there and this parent server aggregates
-    them (a single in-process registry would report only one child). Clear stale
-    files first: a container restart reuses the pod's emptyDir and old files
-    would double-count. Without the env var (e.g. local dev) it degrades to the
-    parent's in-process registry.
+    them (a single in-process registry would report only one child). Remove
+    files left by processes that no longer exist first, or they would
+    double-count; no child has forked yet, so every file but this process's own
+    is stale. Keep this process's own file: it was opened when the metrics
+    module was imported, and deleting it would leave this process writing to an
+    unlinked file Prometheus never reads. A container restart's stale files,
+    which may carry this process's PID, are removed by
+    entrypoints/run_celery_worker.sh before Python starts. Without the env var
+    (e.g. local dev) it degrades to the parent's in-process registry.
     """
     from django.conf import settings
 
@@ -39,12 +44,14 @@ def _start_worker_metrics(**kwargs):
 
     mp_dir = os.environ.get('PROMETHEUS_MULTIPROC_DIR')
     if mp_dir and os.path.isdir(mp_dir):
+        own_suffix = f'_{os.getpid()}.db'
         for path in glob.glob(os.path.join(mp_dir, '*.db')):
+            if path.endswith(own_suffix):
+                continue
             try:
                 os.remove(path)
             except OSError:
                 pass
-    # After the clear, so the zero series land in this parent's fresh file.
     zero_worker_series(c['name'] for c in settings.CROSSMATCH_CATALOGS)
     start_metrics_server()
 
