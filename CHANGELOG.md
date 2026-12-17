@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Fixed
+
+- The Celery worker's zero counter series from 0.26.1 now reach Prometheus. The worker deleted every metric file in its metrics directory at start, including its own, which it had already opened when the metrics module was imported; it then went on writing its zero series to that deleted file, so a worker's first publish after a restart could still read as none. The worker now keeps its own file and removes only files left by processes that no longer exist, and `entrypoints/run_celery_worker.sh` clears the directory before the worker starts, which removes a restarted container's old files even when the new worker reuses the old PID. The broker consumers' zero series were not affected.
+
 ## [0.26.1] - 2026-12-17
 
 ### Fixed

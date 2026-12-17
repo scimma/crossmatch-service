@@ -9,6 +9,14 @@ cd "${APP_ROOT_DIR:-/opt}/crossmatch"
 bash entrypoints/wait-for-it.sh ${DATABASE_HOST}:${DATABASE_PORT:-5432} --timeout=0
 bash entrypoints/wait-for-it.sh ${VALKEY_SERVICE:-redis}:${VALKEY_PORT:-6379} --timeout=0
 
+# Remove the previous container's metric files before any Python process opens
+# them. The pod's metrics emptyDir survives a container restart, and the new
+# worker parent usually gets the same PID as the old one, so project/celery.py
+# cannot tell that PID's old file from its own.
+if [[ -n "${PROMETHEUS_MULTIPROC_DIR:-}" ]]; then
+    rm -f "${PROMETHEUS_MULTIPROC_DIR}"/*.db
+fi
+
 # Start worker
 if [[ $DEV_MODE == "true" ]]; then
     # --no-restart-on-command-exit: watchmedo only restarts celery on file

@@ -173,3 +173,65 @@ def test_worker_start_zeroes_series_for_configured_catalogs(settings, monkeypatc
     celery_module._start_worker_metrics()
 
     assert 'crossmatch_matches_total{catalog="worker_start_catalog"} 0.0' in _body()
+
+
+_WORKER_START_SCRIPT = r"""
+import os
+import sys
+
+from prometheus_client import Counter, values
+
+# A file left by a process that no longer exists, as a container restart or a
+# watchmedo restart leaves in the pod's metrics directory.
+values.ValueClass = values.MultiProcessValue(lambda: 999999)
+Counter("crossmatch_batches_total", "x", ["result"], registry=None).labels(
+    result="completed"
+).inc(7)
+values.ValueClass = values.MultiProcessValue()
+
+import django
+
+django.setup()
+
+# Importing the metrics module creates the unlabeled counters, which opens
+# this process's own metric file before the worker_init hook runs, as in a
+# real worker.
+from core import metrics
+from project import celery as celery_module
+
+metrics.start_metrics_server = lambda: 0
+celery_module._start_worker_metrics()
+
+files = sorted(os.listdir(os.environ["PROMETHEUS_MULTIPROC_DIR"]))
+sys.stdout.write("FILES " + " ".join(files) + "\n")
+sys.stdout.write(metrics.render_metrics()[1].decode())
+"""
+
+
+def test_worker_start_zero_series_reach_a_file_prometheus_reads(tmp_path):
+    """In real multiprocess mode the worker parent's zero series land in a
+    metric file the server aggregates, and only other processes' stale files
+    are removed. The parent opens its own file when the metrics module is
+    imported, before worker_init; deleting it then left the zero series in an
+    unlinked file (DEV, 0.26.1)."""
+    import os
+    import subprocess
+    import sys
+
+    env = dict(os.environ, PROMETHEUS_MULTIPROC_DIR=str(tmp_path))
+    env.setdefault("DJANGO_SETTINGS_MODULE", "project.settings")
+    result = subprocess.run(
+        [sys.executable, "-c", _WORKER_START_SCRIPT],
+        cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+
+    assert "counter_999999.db" not in result.stdout
+    assert 'crossmatch_notifications_published_total{result="success"} 0.0' in (
+        result.stdout
+    )
+    assert 'crossmatch_batches_total{result="completed"} 0.0' in result.stdout
