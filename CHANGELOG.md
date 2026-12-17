@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-12-17
+
 ### Fixed
 
 - The Celery worker's zero counter series from 0.26.1 now reach Prometheus. The worker deleted every metric file in its metrics directory at start, including its own, which it had already opened when the metrics module was imported; it then went on writing its zero series to that deleted file, so a worker's first publish after a restart could still read as none. The worker now keeps its own file and removes only files left by processes that no longer exist, and `entrypoints/run_celery_worker.sh` clears the directory before the worker starts, which removes a restarted container's old files even when the new worker reuses the old PID. The broker consumers' zero series were not affected.
@@ -379,7 +381,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.26.1...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.26.2...HEAD
+[0.26.2]: https://github.com/scimma/crossmatch-service/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/scimma/crossmatch-service/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/scimma/crossmatch-service/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/scimma/crossmatch-service/compare/v0.24.0...v0.25.0
