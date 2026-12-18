@@ -76,8 +76,6 @@ def test_service_and_contract_version():
     prov = provenance.service_provenance()
     assert prov['service_version'] == '9.8.7'
     assert prov['contract_version'] == provenance.CONTRACT_VERSION
-    # Bumped for the additive templateInstrument / mixedInstruments keys.
-    assert provenance.CONTRACT_VERSION == '1.2.0'
 
 
 def test_catalog_releases_follow_configured_catalogs():

@@ -311,8 +311,6 @@ def _seed_ae7_objects() -> None:
 #: The keys U9 adds to a pre-U9 response; nothing else may appear or change.
 #: List indices are folded to ``[]`` so one entry covers every object.
 ADDED_KEYS = {'$.provenance', '$.as_of', '$.objects[].diaObjectId_str'}
-# The full level's matches are the published payload, which later gained the
-# template instrument pair.
 FULL_ADDED_KEYS = ADDED_KEYS | {
     '$.objects[].matches[].templateInstrument',
     '$.objects[].matches[].mixedInstruments',

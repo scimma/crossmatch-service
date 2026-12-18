@@ -285,9 +285,6 @@ def _load_matches(object_ids, detail, *, include_match_version=False):
             int(a.alert_id): a
             for a in TnsAssociation.objects.filter(alert_id__in=object_ids)
         }
-        # The object's template pair rides the same query, read from the Alert
-        # row as it stands now: a pair a later delivery filled after publish
-        # shows here even though the published message carried null.
         rows = rows.annotate(
             template_instrument=F('alert__template_instrument'),
             mixed_instruments=F('alert__mixed_instruments'),

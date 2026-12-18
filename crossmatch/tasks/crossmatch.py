@@ -816,9 +816,12 @@ def crossmatch_batch(batch_ids: list, match_version: int = 1) -> None:
     crossmatched = 0
     try:
         # 1. Load alerts (once for all catalogs)
-        alert_rows = list(Alert.objects.filter(pk__in=batch_ids).values_list(
-            'uuid', 'lsst_diaObject_diaObjectId', 'ra_deg', 'dec_deg'
+        loaded = list(Alert.objects.filter(pk__in=batch_ids).values_list(
+            'uuid', 'lsst_diaObject_diaObjectId', 'ra_deg', 'dec_deg',
+            'template_instrument', 'mixed_instruments',
         ))
+        alert_rows = [row[:4] for row in loaded]
+        template_pairs = {row[1]: (row[4], row[5]) for row in loaded}
         if not alert_rows:
             logger.warning('No alerts found for batch IDs',
                            batch_size=len(batch_ids))
@@ -853,14 +856,6 @@ def crossmatch_batch(batch_ids: list, match_version: int = 1) -> None:
         # Otherwise dispatch can send a notification and run its MATCHED-gated
         # transition while the alert is still QUEUED; the transition no-ops and
         # single-match alerts get stuck at MATCHED.
-        template_pairs = {
-            dia_id: (instrument, mixed)
-            for dia_id, instrument, mixed in Alert.objects.filter(
-                pk__in=batch_ids
-            ).values_list(
-                'lsst_diaObject_diaObjectId', 'template_instrument', 'mixed_instruments'
-            )
-        }
         result = compute_crossmatch(
             alert_rows,
             template_pairs=template_pairs,
