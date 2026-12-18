@@ -153,3 +153,18 @@ def test_delivery_that_loses_the_create_race_still_fills_the_pair():
         assert ingest_alert(_with(DECAM), "antares") is True
 
     assert _stored_pair() == ("DECam", False)
+
+
+@pytest.mark.django_db
+def test_concurrent_delivery_with_a_stale_row_never_overwrites_the_pair():
+    from unittest import mock
+
+    # Another consumer stored a pair after this delivery read the row, so the
+    # instance it holds still shows both values empty.
+    ingest_alert(_canonical(), "lasair")
+    stale = Alert.objects.get()
+    Alert.objects.update(template_instrument="LSSTCam", mixed_instruments=False)
+    with mock.patch.object(Alert.objects, "get", return_value=stale):
+        ingest_alert(_with(DECAM), "antares")
+
+    assert _stored_pair() == ("LSSTCam", False)
