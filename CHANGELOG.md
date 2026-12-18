@@ -16,6 +16,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ### Fixed
 
+- `/catalogs` now shows a credit line, with a link to the survey's own acknowledgement and citation instructions, for Gaia DR3, Gaia DR4, DES Y6 Gold, DELVE DR3 Gold and SkyMapper DR4 (#158). Only the Euclid and Roman catalogs had one. A config test now fails for any catalog entry, switched on or off, that lacks a credit.
+
 - Worker logs no longer show lsdb's "Right catalog does not have a margin cache" warning on every batch that reads DELVE DR3 Gold (#157). DELVE really has no margin (MAST publishes it as a bare catalog; checked 2026-12-17), so the warning only added noise. It is silenced for DELVE alone through a new per-catalog `no_margin` key; any other catalog that lacks a margin still logs it. The design doc's margin table now also shows that SkyMapper DR4 has a 5 arcsec margin.
 
 - Catalog failover no longer switches back to a copy that just failed when two reads of one catalog overlap (#159). A successful read or probe that started before a newer failure of its copy is now ignored, and a read that started before another worker switched the catalog no longer switches it again. Each copy's row in `catalog_url_health` records when it last failed in a new `last_failure_at` column (migration `0016`, applied at consumer start as usual).
