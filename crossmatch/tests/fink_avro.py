@@ -48,6 +48,8 @@ _DIA_SOURCE = {
         _field('reliability', 'float'),
         _field('reliabilityVersion', 'string'),
         _field('isDipole', 'boolean'),
+        _field('templateInstrument', 'string'),
+        _field('mixedInstruments', 'boolean'),
     ],
 }
 

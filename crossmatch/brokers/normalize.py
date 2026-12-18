@@ -162,6 +162,10 @@ def normalize_antares(
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': raw_alert.get('lsst_diaSource_reliability'),
+        **_template_pair(
+            raw_alert.get('lsst_diaSource_templateInstrument'),
+            raw_alert.get('lsst_diaSource_mixedInstruments'),
+        ),
         'detection_count': _count(raw_alert.get('lsst_diaObject_nDiaSources')),
         'payload': raw_alert,
     }
@@ -264,6 +268,9 @@ def normalize_pittgoogle(alert) -> dict:
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': dia_source.get('reliability'),
+        **_template_pair(
+            dia_source.get('templateInstrument'), dia_source.get('mixedInstruments')
+        ),
         'detection_count': _count(dia_object.get('nDiaSources')),
         'payload': payload,
     }
@@ -315,6 +322,28 @@ def _finite(value) -> float | None:
         return None
     value = float(value)
     return value if math.isfinite(value) else None
+
+
+def _template_pair(instrument, mixed) -> dict:
+    """Return the canonical template-instrument keys for one diaSource.
+
+    Rubin's v11.2 ``templateInstrument`` / ``mixedInstruments`` say which
+    instrument provided the difference-imaging template. They are kept only as
+    a valid pair, a non-empty string and a real boolean, so a delivery that
+    lacks either, or sends a malformed value, supplies neither and a later
+    delivery may fill them instead.
+
+    Args:
+        instrument: The diaSource's ``templateInstrument``, of any type.
+        mixed: The diaSource's ``mixedInstruments``, of any type.
+
+    Returns:
+        ``{'template_instrument': str, 'mixed_instruments': bool}`` for a valid
+        pair, else both values None.
+    """
+    if isinstance(instrument, str) and instrument and isinstance(mixed, bool):
+        return {'template_instrument': instrument, 'mixed_instruments': mixed}
+    return {'template_instrument': None, 'mixed_instruments': None}
 
 
 def _json_safe(value):
@@ -388,6 +417,9 @@ def normalize_babamul(record: dict, topic: str) -> dict | None:
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': _finite(candidate.get('reliability')),
+        **_template_pair(
+            candidate.get('templateInstrument'), candidate.get('mixedInstruments')
+        ),
         # Previous detections plus the triggering one; unknown without a list.
         'detection_count': len(history) + 1 if isinstance(history, list) else None,
         'payload': {
@@ -453,6 +485,9 @@ def normalize_fink(record: dict) -> dict | None:
         'event_time': event_time,
         'event_time_basis': basis,
         'reliability': _finite(source.get('reliability')),
+        **_template_pair(
+            source.get('templateInstrument'), source.get('mixedInstruments')
+        ),
         'detection_count': detection_count,
         'payload': {
             'diaSource': _json_safe(source),

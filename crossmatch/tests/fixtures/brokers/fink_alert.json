@@ -18,7 +18,9 @@
     "extendedness": 0.9059985280036926,
     "reliability": 0.588787317276001,
     "reliabilityVersion": "0.3",
-    "isDipole": false
+    "isDipole": false,
+    "templateInstrument": "LSSTCam",
+    "mixedInstruments": false
   },
   "diaObject": {
     "diaObjectId": 171198362438074455,

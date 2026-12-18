@@ -68,6 +68,16 @@ SCHEMA = fastavro.parse_schema(
                             'type': _nullable('double'),
                             'default': None,
                         },
+                        {
+                            'name': 'templateInstrument',
+                            'type': _nullable('string'),
+                            'default': None,
+                        },
+                        {
+                            'name': 'mixedInstruments',
+                            'type': _nullable('boolean'),
+                            'default': None,
+                        },
                         {'name': 'jd', 'type': 'double'},
                         {
                             'name': 'jdstarthist',
