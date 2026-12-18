@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.26.3] - 2026-12-18
+
 ### Fixed
 
 - `/catalogs` now shows a credit line, with a link to the survey's own acknowledgement and citation instructions, for Gaia DR3, Gaia DR4, DES Y6 Gold, DELVE DR3 Gold and SkyMapper DR4 (#158). Only the Euclid and Roman catalogs had one. A config test now fails for any catalog entry, switched on or off, that lacks a credit.
@@ -389,7 +391,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.26.2...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.26.3...HEAD
+[0.26.3]: https://github.com/scimma/crossmatch-service/compare/v0.26.2...v0.26.3
 [0.26.2]: https://github.com/scimma/crossmatch-service/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/scimma/crossmatch-service/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/scimma/crossmatch-service/compare/v0.25.0...v0.26.0
