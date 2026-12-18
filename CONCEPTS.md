@@ -60,6 +60,15 @@ is per-diaSource and, where the read model persists it, is captured once, from t
 object's first delivery: the delivering broker's score at that time (for Lasair, its
 latest detection's score).
 
+### Template instrument
+The instrument whose images built the reference template a detection was differenced
+against (Rubin's own camera, or another survey's camera standing in where Rubin has no
+template yet), together with whether that template mixed instruments. The service only
+reports it, on every published **Payload**, and never acts on it. Unlike **Reliability**,
+it is not strictly first-seen: the two values are taken together from the first
+**Delivery** that carries both, a later Delivery fills them only while both are still
+empty, and nothing overwrites them, because some **Brokers** never carry them.
+
 ### Observing night
 A Rubin night of observation, named by its dayObs date: the calendar date in UTC minus
 12 hours, so one night never straddles two names. An Alert belongs to a night by its stored
@@ -137,7 +146,9 @@ sky footprint.
 ### Payload
 The per-Match JSON record published to the public astronomy community over Hopskotch. It
 is built from a per-catalog selection of catalog columns, with values coerced from
-catalog/dataframe types to JSON-native ones and keys normalized to a stable form.
+catalog/dataframe types to JSON-native ones and keys normalized to a stable form. Beside
+those catalog columns it carries per-object values that every Match of an object shares,
+such as the **Template instrument**.
 
 ### diaObjectId
 The Rubin identifier of an Alert's source object: a 64-bit integer that must be carried
