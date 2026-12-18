@@ -233,7 +233,9 @@ def _build_tns_associations(clean_df, now=None):
     return tns.enrichment
 
 
-def _catalog_records(result_df, catalog_config, tns_enrichment) -> list:
+def _catalog_records(
+    result_df, catalog_config, tns_enrichment, template_pairs
+) -> list:
     """Build the match records for one catalog's crossmatch result.
 
     Each row is built defensively: an unexpected value in one row logs and skips
@@ -244,6 +246,8 @@ def _catalog_records(result_df, catalog_config, tns_enrichment) -> list:
         result_df: The catalog's non-empty crossmatch result.
         catalog_config: The catalog's ``CROSSMATCH_CATALOGS`` entry.
         tns_enrichment: Per-alert TNS enrichment keyed by diaObjectId.
+        template_pairs: ``{diaObjectId: (template_instrument, mixed_instruments)}``;
+            an object absent from it publishes both as null.
 
     Returns:
         The catalog's :class:`MatchRecord` list.
@@ -276,11 +280,14 @@ def _catalog_records(result_df, catalog_config, tns_enrichment) -> list:
                 payload_cols,
             )
             tns_info = tns_enrichment.get(dia_id, {})
+            instrument, mixed = template_pairs.get(dia_id, (None, None))
             published_payload = build_published_payload(
                 dia_id, ra, dec, catalog_name, src_id, dist, catalog_payload,
                 tns=tns_info.get('tns'),
                 tns_checked=tns_info.get('tns_checked', False),
                 tns_snapshot_epoch=tns_info.get('tns_snapshot_epoch'),
+                template_instrument=instrument,
+                mixed_instruments=mixed,
             )
         except SoftTimeLimitExceeded:
             # The batch soft time limit can fire mid-row-build; it must not
@@ -582,7 +589,7 @@ def _classify_catalog(search_outcomes, alerts_df, catalog_config, outcome):
 
 
 def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None,
-                       url_state=None):
+                       url_state=None, template_pairs=None):
     """Crossmatch alerts against every configured catalog, in memory.
 
     This is the compute step shared by ``crossmatch_batch`` and the replay tool:
@@ -602,6 +609,11 @@ def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None,
             (``matching.url_state``). Defaults to an in-memory state that
             tries the copies in configured order and records nothing, so the
             replay tool never changes the shared state production uses.
+        template_pairs: ``{diaObjectId: (template_instrument,
+            mixed_instruments)}`` from the Alert rows. Kept beside the alert
+            rows, never in the crossmatched frame, so the crossmatch's
+            overlapping-column suffixing cannot touch it. Defaults to none,
+            which publishes both values as null (the replay tool's case).
 
     Returns:
         The :class:`CrossmatchResult`.
@@ -707,7 +719,8 @@ def compute_crossmatch(alert_rows, now=None, on_tns=None, on_catalog=None,
             else:
                 outcome = CATALOG_MATCHED
                 records = _catalog_records(
-                    result_df, catalog_config, result.tns.enrichment
+                    result_df, catalog_config, result.tns.enrichment,
+                    template_pairs or {},
                 )
 
         result.catalog_outcomes[catalog_name] = outcome
@@ -840,8 +853,17 @@ def crossmatch_batch(batch_ids: list, match_version: int = 1) -> None:
         # Otherwise dispatch can send a notification and run its MATCHED-gated
         # transition while the alert is still QUEUED; the transition no-ops and
         # single-match alerts get stuck at MATCHED.
+        template_pairs = {
+            dia_id: (instrument, mixed)
+            for dia_id, instrument, mixed in Alert.objects.filter(
+                pk__in=batch_ids
+            ).values_list(
+                'lsst_diaObject_diaObjectId', 'template_instrument', 'mixed_instruments'
+            )
+        }
         result = compute_crossmatch(
             alert_rows,
+            template_pairs=template_pairs,
             on_tns=_persist_tns_associations,
             on_catalog=_persist_catalog,
             url_state=DatabaseUrlState(),

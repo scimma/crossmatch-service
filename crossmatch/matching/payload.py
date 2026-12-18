@@ -115,6 +115,8 @@ def build_published_payload(
     tns=None,
     tns_checked=False,
     tns_snapshot_epoch=None,
+    template_instrument=None,
+    mixed_instruments=None,
 ):
     """Build the per-match payload published over Hopskotch.
 
@@ -149,14 +151,22 @@ def build_published_payload(
         tns_snapshot_epoch: The snapshot's timestamp used for the check, emitted
             as an ISO-8601 string under ``tns_snapshot_epoch`` (``None`` when not
             checked).
+        template_instrument: The instrument that provided the alert's
+            difference-imaging template (Rubin ``templateInstrument``), or
+            ``None`` when no broker supplied it. Always emitted as
+            ``templateInstrument``.
+        mixed_instruments: Whether that template mixed instruments (Rubin
+            ``mixedInstruments``), or ``None``. Always emitted as
+            ``mixedInstruments``.
 
     Returns:
         A JSON-native dict with stable keys ``diaObjectId``, ``ra``, ``dec``,
         ``catalog_name``, ``catalog_source_id``, ``separation_arcsec``,
         ``catalog_payload``, ``catalogs_skipped`` (sorted list), ``partial``
         (true iff any catalog was skipped), ``tns_checked`` and
-        ``tns_snapshot_epoch`` (the enrichment indicator), plus a nested ``tns``
-        object when the alert associated with a TNS object.
+        ``tns_snapshot_epoch`` (the enrichment indicator), ``templateInstrument``
+        and ``mixedInstruments`` (Rubin's names; null when unknown), plus a
+        nested ``tns`` object when the alert associated with a TNS object.
     """
     skipped = sorted(catalogs_skipped) if catalogs_skipped else []
     payload = {
@@ -171,6 +181,8 @@ def build_published_payload(
         'partial': bool(skipped),
         'tns_checked': bool(tns_checked),
         'tns_snapshot_epoch': _epoch_to_iso(tns_snapshot_epoch),
+        'templateInstrument': template_instrument,
+        'mixedInstruments': mixed_instruments,
     }
     if tns is not None:
         payload['tns'] = _tns_block(tns)

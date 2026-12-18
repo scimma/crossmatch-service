@@ -411,3 +411,60 @@ def test_several_sources_from_one_catalog_each_become_a_match_and_a_message(
     )
     assert stored == [("multi", "m0"), ("multi", "m1"), ("multi", "m2"), ("near", "n0")]
     assert Notification.objects.filter(alert=alert).count() == 4
+
+
+@pytest.mark.django_db
+@override_settings(CROSSMATCH_CATALOGS=TWO_CATALOGS)
+def test_batch_publishes_each_object_template_pair(monkeypatch):
+    with_pair = AlertFactory(
+        status=Alert.Status.QUEUED,
+        template_instrument="DECam",
+        mixed_instruments=False,
+    )
+    without_pair = AlertFactory(status=Alert.Status.QUEUED)
+    both = pd.concat([_match_row(with_pair), _match_row(without_pair, "cat-1")])
+    monkeypatch.setattr(crossmatch_mod, "crossmatch_alerts", lambda *a, **k: both)
+
+    crossmatch_batch([str(with_pair.uuid), str(without_pair.uuid)])
+
+    def pairs(alert):
+        return {
+            (n.payload["templateInstrument"], n.payload["mixedInstruments"])
+            for n in Notification.objects.filter(alert=alert)
+        }
+
+    assert Notification.objects.filter(alert=with_pair).count() == 2
+    assert pairs(with_pair) == {("DECam", False)}
+    assert pairs(without_pair) == {(None, None)}
+
+
+@pytest.mark.django_db
+@override_settings(CROSSMATCH_CATALOGS=ONE_CATALOG)
+def test_template_pair_stays_out_of_the_crossmatched_alert_frame(monkeypatch):
+    alert = AlertFactory(
+        status=Alert.Status.QUEUED,
+        template_instrument="LSSTCam",
+        mixed_instruments=False,
+    )
+    seen = {}
+
+    def _capture(frame, **kwargs):
+        seen["columns"] = list(frame.columns)
+        return MagicMock()
+
+    monkeypatch.setattr(crossmatch_mod.lsdb, "from_dataframe", _capture)
+    monkeypatch.setattr(
+        crossmatch_mod, "crossmatch_alerts", lambda *a, **k: _match_row(alert)
+    )
+
+    crossmatch_batch([str(alert.uuid)])
+
+    assert seen["columns"] == [
+        "uuid",
+        "lsst_diaObject_diaObjectId",
+        "ra_deg",
+        "dec_deg",
+    ]
+    assert Notification.objects.get(alert=alert).payload["templateInstrument"] == (
+        "LSSTCam"
+    )

@@ -243,3 +243,29 @@ def test_euclid_flag_and_spectrum_columns_coerce_to_json():
     )
     assert payload == {'point_like_flag': None, 'det_quality_flag': 4, 'has_spectrum': 1}
     json.dumps(payload, allow_nan=False)
+
+
+def test_published_payload_carries_null_template_pair_by_default():
+    out = _published()
+
+    assert out["templateInstrument"] is None
+    assert out["mixedInstruments"] is None
+    assert out["diaObjectId"] == 9_000_000_001
+    assert out["catalog_payload"] == {"phot_g_mean_mag": 18.2}
+    json.dumps(out, allow_nan=False)
+
+
+def test_published_payload_carries_the_template_pair():
+    out = build_published_payload(
+        9_000_000_001,
+        180.0,
+        -30.0,
+        "gaia_dr3",
+        "src-1",
+        0.5,
+        {"phot_g_mean_mag": 18.2},
+        template_instrument="DECam",
+        mixed_instruments=True,
+    )
+
+    assert (out["templateInstrument"], out["mixedInstruments"]) == ("DECam", True)
