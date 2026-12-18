@@ -103,6 +103,14 @@ class Alert(models.Model):
     notified_at = models.DateTimeField(null=True, blank=True)
     # DOUBLE PRECISION NULL    LSST real/bogus score, captured first-seen (read model)
     reliability = models.FloatField(null=True)
+    # TEXT NULL    instrument that provided the difference-imaging template (Rubin
+    # templateInstrument). Set with mixed_instruments as one pair from a single
+    # delivery: the first that carries both, filled by a later delivery only
+    # while both are still NULL, never overwritten (read model).
+    template_instrument = models.TextField(null=True)
+    # BOOLEAN NULL    whether that template mixed instruments (Rubin
+    # mixedInstruments); paired with template_instrument (read model)
+    mixed_instruments = models.BooleanField(null=True)
     # BIGINT NULL    HEALPix NESTED pixel (order 16) from ra_deg/dec_deg (read model)
     healpix_ipix = models.BigIntegerField(null=True)
 

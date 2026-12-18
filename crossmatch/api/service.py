@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 
 from core.log import get_logger
@@ -285,6 +285,10 @@ def _load_matches(object_ids, detail, *, include_match_version=False):
             int(a.alert_id): a
             for a in TnsAssociation.objects.filter(alert_id__in=object_ids)
         }
+        rows = rows.annotate(
+            template_instrument=F('alert__template_instrument'),
+            mixed_instruments=F('alert__mixed_instruments'),
+        )
 
     rows = sorted(
         rows,
@@ -327,6 +331,8 @@ def _load_matches(object_ids, detail, *, include_match_version=False):
                     tns=tns,
                     tns_checked=tns_checked,
                     tns_snapshot_epoch=tns_snapshot_epoch,
+                    template_instrument=cm.template_instrument,
+                    mixed_instruments=cm.mixed_instruments,
                 )
             else:  # 'matches'
                 entry = {

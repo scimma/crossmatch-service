@@ -311,6 +311,14 @@ def _seed_ae7_objects() -> None:
 #: The keys U9 adds to a pre-U9 response; nothing else may appear or change.
 #: List indices are folded to ``[]`` so one entry covers every object.
 ADDED_KEYS = {'$.provenance', '$.as_of', '$.objects[].diaObjectId_str'}
+FULL_ADDED_KEYS = ADDED_KEYS | {
+    '$.objects[].matches[].templateInstrument',
+    '$.objects[].matches[].mixedInstruments',
+}
+
+
+def _expected_added(name: str) -> set[str]:
+    return FULL_ADDED_KEYS if name.endswith('/full') else ADDED_KEYS
 
 
 def _added_shape(added: set[str]) -> set[str]:
@@ -371,14 +379,14 @@ def test_ae7_every_pre_u9_key_keeps_its_type_and_value(client, openapi_validate)
         assert first.status_code == 200, name
         added: set[str] = set()
         _assert_keeps(captured['first'], first.json(), added=added)
-        assert _added_shape(added) == ADDED_KEYS, name
+        assert _added_shape(added) == _expected_added(name), name
         openapi_validate('recent_crossmatches', 200, first.json())
 
         second = client.get(URL, {'cursor': first.json()['next_cursor'], 'page_size': '2'})
         assert second.status_code == 200, name
         added = set()
         _assert_keeps(captured['second'], second.json(), added=added)
-        assert _added_shape(added) == ADDED_KEYS, name
+        assert _added_shape(added) == _expected_added(name), name
         assert second.json()['as_of'] == first.json()['as_of']
         openapi_validate('recent_crossmatches', 200, second.json())
 
@@ -397,7 +405,7 @@ def test_ae7_cursor_minted_before_the_upgrade_continues_the_walk(client, openapi
         assert resp.status_code == 200, name
         added: set[str] = set()
         _assert_keeps(captured['second'], resp.json(), added=added)
-        assert _added_shape(added) == ADDED_KEYS, name
+        assert _added_shape(added) == _expected_added(name), name
         openapi_validate('recent_crossmatches', 200, resp.json())
 
 

@@ -24,6 +24,8 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
         lsst_diaObject_diaObjectId, ra_deg, dec_deg,
         lsst_diaSource_diaSourceId, event_time, event_time_basis, reliability,
         payload (event_time_basis may be absent, which stores NULL)
+        template_instrument, mixed_instruments (optional; the template pair,
+        both set or both absent)
         detection_count (optional; the broker's count of the object's
         detections, stored on the delivery and raised on re-delivery)
 
@@ -33,6 +35,11 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
     the ``get_or_create`` defaults. ``event_time`` and ``event_time_basis`` are
     first-seen the same way. Repeat deliveries of the same object leave all of
     them unchanged.
+
+    The template pair (``template_instrument`` / ``mixed_instruments``) is the
+    one read-model value a later delivery may fill: the first delivery carrying
+    the pair sets it, and any later delivery that carries one fills it only
+    while both are still NULL. A held pair is never overwritten.
     """
     # The broker consumers call this from long-lived management-command loops
     # with no request/response cycle, so Django never fires the signals that
@@ -47,6 +54,7 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
     if not connection.in_atomic_block:
         close_old_connections()
     alert_id = canonical['lsst_diaObject_diaObjectId']
+    created_alert = False
     try:
         # Fast path for repeat deliveries (the common case under multi-broker
         # fan-in): the row already exists, so avoid building defaults and paying
@@ -54,7 +62,7 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
         # below still handles the first-seen create race.
         alert_obj = Alert.objects.get(lsst_diaObject_diaObjectId=alert_id)
     except Alert.DoesNotExist:
-        alert_obj, _ = Alert.objects.get_or_create(
+        alert_obj, created_alert = Alert.objects.get_or_create(
             lsst_diaObject_diaObjectId=alert_id,
             defaults=dict(
                 ra_deg=canonical['ra_deg'],
@@ -63,11 +71,15 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
                 event_time=canonical['event_time'],
                 event_time_basis=canonical.get('event_time_basis'),
                 reliability=canonical.get('reliability'),
+                template_instrument=canonical.get('template_instrument'),
+                mixed_instruments=canonical.get('mixed_instruments'),
                 healpix_ipix=radec_to_ipix(canonical['ra_deg'], canonical['dec_deg']),
                 payload=canonical['payload'],
                 status=Alert.Status.INGESTED,
             ),
         )
+    if not created_alert:
+        _fill_template_pair(alert_obj, canonical)
     detection_count = canonical.get('detection_count')
     delivery, created = AlertDelivery.objects.get_or_create(
         alert=alert_obj,
@@ -94,3 +106,31 @@ def ingest_alert(canonical: dict, broker: str) -> bool:
     logger.info(f'New alert ingested: {alert_obj}')
     record_ingest_success(broker, 'new')
     return True
+
+
+def _fill_template_pair(alert_obj: Alert, canonical: dict) -> None:
+    """Fill an existing alert's empty template pair from a later delivery.
+
+    The conditional UPDATE writes both values only where both are still NULL,
+    so concurrent deliveries cannot overwrite a held pair. It leaves the
+    alert's status and queue time alone: an object already published keeps its
+    published payload, and only later reads see the filled pair.
+
+    Args:
+        alert_obj: The existing Alert row for this delivery's object.
+        canonical: The delivery's canonical dict.
+    """
+    instrument = canonical.get('template_instrument')
+    mixed = canonical.get('mixed_instruments')
+    if instrument is None or mixed is None:
+        return
+    if (
+        alert_obj.template_instrument is not None
+        or alert_obj.mixed_instruments is not None
+    ):
+        return
+    Alert.objects.filter(
+        pk=alert_obj.pk,
+        template_instrument__isnull=True,
+        mixed_instruments__isnull=True,
+    ).update(template_instrument=instrument, mixed_instruments=mixed)

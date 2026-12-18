@@ -377,3 +377,113 @@ def test_fink_undecodable_message_raises_decode_error(key, value):
 
     with pytest.raises(FinkDecodeError):
         decode_message(key, value)
+
+
+# --- Template instrument pair -------------------------------------------------
+#
+# Each normalizer reads Rubin's v11.2 templateInstrument / mixedInstruments from
+# the triggering diaSource and keeps them only as a valid pair: a non-empty
+# string and a real boolean. Anything less supplies neither, so a malformed
+# broker value never reaches subscribers.
+
+_NO_PAIR = (None, None)
+
+
+def _pair(canonical):
+    return (canonical.get("template_instrument"), canonical.get("mixed_instruments"))
+
+
+def _antares_raw(**overrides):
+    raw = dict(_fixture("antares_alerts.json")["data"][0]["attributes"]["properties"])
+    raw.update(overrides)
+    return {k: v for k, v in raw.items() if v is not _DROP}
+
+
+def _babamul_canonical(**overrides):
+    from tests.babamul_avro import fixture_record
+
+    record = fixture_record()
+    record["candidate"].update(overrides)
+    record["candidate"] = {
+        k: v for k, v in record["candidate"].items() if v is not _DROP
+    }
+    return normalize_babamul(record, "babamul.lsst.no-ztf-match.hostless")
+
+
+def _pittgoogle_canonical(**overrides):
+    payload = _fixture("pittgoogle_alert.json")
+    payload["diaSource"].update(overrides)
+    payload["diaSource"] = {
+        k: v for k, v in payload["diaSource"].items() if v is not _DROP
+    }
+    return normalize_pittgoogle(mock.Mock(dict=payload))
+
+
+_DROP = object()
+
+
+def test_antares_normalizer_reads_the_template_pair():
+    assert _pair(normalize_antares(_antares_raw())) == ("LSSTCam", False)
+
+
+def test_pittgoogle_normalizer_reads_the_template_pair():
+    assert _pair(_pittgoogle_canonical()) == ("LSSTCam", False)
+
+
+def test_babamul_normalizer_reads_the_template_pair():
+    assert _pair(_babamul_canonical()) == ("LSSTCam", False)
+
+
+def test_fink_normalizer_reads_the_template_pair():
+    from tests.fink_avro import fixture_record
+
+    assert _pair(_fink_canonical(fixture_record())) == ("LSSTCam", False)
+
+
+def test_lasair_normalizer_supplies_no_template_pair():
+    raw = json.loads((FIXTURES / "lasair_alert.json").read_bytes())
+
+    assert _pair(normalize_lasair(raw)) == _NO_PAIR
+
+
+def test_decam_pair_with_mixed_true_passes_through_unchanged():
+    canonical = _babamul_canonical(templateInstrument="DECam", mixedInstruments=True)
+
+    assert _pair(canonical) == ("DECam", True)
+
+
+def test_alert_without_template_fields_supplies_no_pair():
+    canonical = normalize_antares(
+        _antares_raw(
+            lsst_diaSource_templateInstrument=_DROP,
+            lsst_diaSource_mixedInstruments=_DROP,
+        )
+    )
+
+    assert _pair(canonical) == _NO_PAIR
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"templateInstrument": _DROP},
+        {"mixedInstruments": _DROP},
+        {"templateInstrument": None},
+        {"mixedInstruments": None},
+    ],
+)
+def test_half_a_pair_supplies_neither(overrides):
+    assert _pair(_pittgoogle_canonical(**overrides)) == _NO_PAIR
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"mixedInstruments": 0},
+        {"mixedInstruments": "false"},
+        {"templateInstrument": ""},
+        {"templateInstrument": 7},
+    ],
+)
+def test_malformed_pair_values_supply_neither(overrides):
+    assert _pair(_pittgoogle_canonical(**overrides)) == _NO_PAIR

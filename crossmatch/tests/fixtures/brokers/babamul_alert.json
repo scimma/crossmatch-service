@@ -11,6 +11,8 @@
     "ra": 210.5,
     "dec": -12.25,
     "reliability": 0.83,
+    "templateInstrument": "LSSTCam",
+    "mixedInstruments": false,
     "jd": 2460940.8,
     "jdstarthist": 2460000.5,
     "band": "r"

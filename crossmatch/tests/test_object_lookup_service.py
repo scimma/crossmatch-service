@@ -673,3 +673,52 @@ def test_matches_are_listed_nearest_first_across_catalogs():
     assert [(m['catalog_name'], m['catalog_source_id']) for m in obj['matches']] == [
         ('deep', 'd2'), ('wide', 'w1'), ('deep', 'd3'), ('deep', 'd1'),
     ]
+
+
+@pytest.mark.django_db
+def test_detail_full_carries_the_object_template_pair():
+    record = ObjectCrossmatchRecordFactory(
+        alert__template_instrument='DECam', alert__mixed_instruments=False
+    )
+    CatalogMatchFactory(alert=record.alert)
+
+    body = get_object(
+        dia_object_id=record.alert.lsst_diaObject_diaObjectId, detail='full'
+    )
+
+    match = _only_object(_only_result(body))['matches'][0]
+    assert (match['templateInstrument'], match['mixedInstruments']) == ('DECam', False)
+
+
+@pytest.mark.django_db
+def test_detail_full_shows_a_pair_filled_after_publish_and_null_without_one():
+    filled = ObjectCrossmatchRecordFactory()
+    empty = ObjectCrossmatchRecordFactory()
+    CatalogMatchFactory(alert=filled.alert)
+    CatalogMatchFactory(alert=empty.alert)
+    # A later delivery filled the pair after the object was published.
+    Alert.objects.filter(pk=filled.alert.pk).update(
+        template_instrument='LSSTCam', mixed_instruments=False
+    )
+
+    def pair(alert):
+        body = get_object(dia_object_id=alert.lsst_diaObject_diaObjectId, detail='full')
+        match = _only_object(_only_result(body))['matches'][0]
+        return (match['templateInstrument'], match['mixedInstruments'])
+
+    assert pair(filled.alert) == ('LSSTCam', False)
+    assert pair(empty.alert) == (None, None)
+
+
+@pytest.mark.django_db
+def test_detail_matches_carries_no_template_pair():
+    record = ObjectCrossmatchRecordFactory(alert__template_instrument='DECam')
+    CatalogMatchFactory(alert=record.alert)
+
+    body = get_object(
+        dia_object_id=record.alert.lsst_diaObject_diaObjectId, detail='matches'
+    )
+
+    match = _only_object(_only_result(body))['matches'][0]
+    assert 'templateInstrument' not in match
+    assert 'mixedInstruments' not in match

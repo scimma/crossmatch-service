@@ -347,3 +347,13 @@ def test_summary_schema_requires_fink_counts_only_while_fink_is_enabled(
     assert 'fink' in objects['properties']
     assert ('fink' in objects['required']) is enabled
     assert 'fink' in _summary_broker_filter_enum(doc)
+
+
+def test_published_match_requires_every_key_the_payload_builder_always_emits(client):
+    from matching.payload import build_published_payload
+
+    always = set(build_published_payload(1, 0.0, 0.0, 'cat', 'src', 0.1, {}))
+    schema = _document(client)['components']['schemas']['PublishedMatch']
+
+    assert set(schema['required']) == always
+    assert {'templateInstrument', 'mixedInstruments'} <= set(schema['properties'])

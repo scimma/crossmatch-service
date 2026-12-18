@@ -160,6 +160,8 @@ def test_detail_full_reconstructs_published_payload():
         # no tns block (plan U8).
         'tns_checked': False,
         'tns_snapshot_epoch': None,
+        'templateInstrument': None,
+        'mixedInstruments': None,
     }
 
 

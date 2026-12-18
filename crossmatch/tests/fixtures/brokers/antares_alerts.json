@@ -12,6 +12,8 @@
           "lsst_diaObject_dec": -14.424639,
           "lsst_diaSource_diaSourceId": 170433143923278191,
           "lsst_diaSource_reliability": 0.93,
+          "lsst_diaSource_templateInstrument": "LSSTCam",
+          "lsst_diaSource_mixedInstruments": false,
           "ant_time_received": 1790000000
         }
       }
