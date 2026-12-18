@@ -431,6 +431,7 @@ def _recent_crossmatches_schemas() -> dict[str, Any]:
                 'diaObjectId', 'ra', 'dec', 'catalog_name', 'catalog_source_id',
                 'separation_arcsec', 'catalog_payload', 'catalogs_skipped',
                 'partial', 'tns_checked', 'tns_snapshot_epoch',
+                'templateInstrument', 'mixedInstruments',
             ],
             'properties': {
                 'diaObjectId': _ref('DiaObjectId'),
@@ -459,6 +460,23 @@ def _recent_crossmatches_schemas() -> dict[str, Any]:
                 'tns_checked': {'type': 'boolean'},
                 'tns_snapshot_epoch': {'type': ['string', 'null']},
                 'tns': {'type': 'object'},
+                'templateInstrument': {
+                    'type': ['string', 'null'],
+                    'description': (
+                        "Instrument that provided the alert's difference-imaging "
+                        "template (Rubin templateInstrument, e.g. LSSTCam or "
+                        "DECam), from the first broker delivery that carried it. "
+                        'Null when no broker supplied it; Lasair never does.'
+                    ),
+                },
+                'mixedInstruments': {
+                    'type': ['boolean', 'null'],
+                    'description': (
+                        'Whether that template mixed instruments (Rubin '
+                        'mixedInstruments). Null exactly when templateInstrument '
+                        'is null.'
+                    ),
+                },
             },
         },
         'RecentObject': {
