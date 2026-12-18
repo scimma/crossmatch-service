@@ -7,7 +7,7 @@ problem_type: integration_issue
 component: database_migration
 symptoms:
   - "`manage.py locked_init` hangs at 'Begin Django initialization...' after applying the first migration; the migrate never completes"
-  - "All ingest consumer pods (antares/lasair/pittgoogle/babamul) sit READY-but-wedged in startup; ingest stops"
+  - "All ingest consumer pods (antares/lasair/babamul/fink, and pittgoogle where enabled) sit READY-but-wedged in startup; ingest stops"
   - "A migration is applied (e.g. 0006) but the next ones (0007+) never land in django_migrations"
   - "pg_stat_activity shows a `CREATE INDEX CONCURRENTLY` active for minutes with wait_event_type=Lock, wait_event=virtualxid"
   - "The other consumer sessions are active on `SELECT pg_advisory_lock($1)` and each hold an open snapshot (backend_xmin set)"
@@ -43,8 +43,8 @@ waits**. A running statement holds a transaction snapshot (`backend_xmin`) open 
 backend -- even with `autocommit=True`, because the snapshot is pinned for the duration
 of the statement, not the transaction.
 
-The ingest consumers (antares, lasair, pittgoogle and babamul; babamul runs where it is
-enabled, which today is both DEV and PROD) race for the one advisory lock at startup. The winner runs
+The ingest consumers (antares and lasair, plus babamul, fink and pittgoogle on clusters
+where they are switched on) race for the one advisory lock at startup. The winner runs
 `migrate`; the losers park on `pg_advisory_lock()`, each pinning a snapshot.
 
 `CREATE INDEX CONCURRENTLY` must wait for every transaction whose snapshot predates its
@@ -111,9 +111,10 @@ kubectl -n argocd patch application crossmatch-service --type merge \
   -p '{"spec":{"syncPolicy":{"automated":null}}}'
 # first find the migrator (the advisory-lock holder) with the query above; scale every
 # OTHER ingest consumer to 0. At first occurrence the migrator was pittgoogle-consumer.
-# The consumers are antares-consumer, lasair-consumer, pittgoogle-consumer and
-# babamul-consumer (where enabled); list every one except the migrator, e.g.:
-kubectl -n crossmatch-service scale statefulset antares-consumer lasair-consumer babamul-consumer --replicas=0
+# The consumers are antares-consumer and lasair-consumer, plus babamul-consumer,
+# fink-consumer and pittgoogle-consumer where switched on; list the running ones with
+# `kubectl -n crossmatch-service get statefulset` and scale every one except the migrator, e.g.:
+kubectl -n crossmatch-service scale statefulset antares-consumer lasair-consumer babamul-consumer fink-consumer --replicas=0
 # terminate their now-orphaned (dead-pod) backends if the sessions linger:
 #   select pg_terminate_backend(pid) from pg_stat_activity where query like '%pg_advisory_lock%';
 # let the surviving migrator finish 0006-0009, verify the ledger, then restore:

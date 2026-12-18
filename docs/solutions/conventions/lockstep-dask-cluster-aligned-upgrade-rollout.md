@@ -140,7 +140,7 @@ Given lockstep, **order controls the failure mode**:
 - **Cluster-first** (controlled, as on PROD): the guard sees an aligned cluster and
   passes immediately. No CrashLoop, restart count stays at zero.
 
-This session made the contrast concrete: DEV climbed to **r9** before recovering; PROD
+The 2026-08-13 rollout (v0.11.0, lsdb 0.10.4) made the contrast concrete: DEV climbed to **r9** before recovering; PROD
 came up clean at **r0**.
 
 ## When to Apply
@@ -197,7 +197,7 @@ r9 blip versus PROD's clean r0.
 
 ## Related
 
-- Gitops repo, `docs/solutions/runtime-errors/lsdb-hats-original-schema-version-skew.md` — the failure this guards against, seen for real: an lsdb 0.9.0 / hats 0.9.2 skew between the app and the Dask cluster raised an `original_schema` TypeError and silently mismarked alerts MATCHED.
+- Sibling gitops repo (`crossmatch-service-k8s-gitops`), `docs/solutions/runtime-errors/lsdb-hats-original-schema-version-skew.md` (in that repo, not this one) — the failure this guards against, seen for real: an lsdb 0.9.0 / hats 0.9.2 skew between the app and the Dask cluster raised an `original_schema` TypeError and silently mismarked alerts MATCHED.
 - `docs/solutions/conventions/dependency-pin-upgrade-pattern-2026-05-12.md` — the
   pin-site half of a cluster-aligned upgrade (the four atomic pin sites in the app repo
   + local verification order). This doc is the deploy/rollout complement: same failure
