@@ -14,6 +14,8 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-18
+
 ### Added
 
 - Every published match, and every match at the API's `detail=full`, now says which instrument provided the difference-imaging template behind the object's alert (#142). Rubin began building some alerts against DECam templates, which produce more alerts and more false ones, and its v11.2 alert schema says which. The new top-level keys `templateInstrument` (for example `LSSTCam` or `DECam`) and `mixedInstruments` keep Rubin's own names and values. They come from the first broker delivery of the object that carries both; a later delivery fills them only while they are empty and never overwrites them. Both are always present and `null` when no broker supplied them, which is always the case for an object only Lasair delivered, since Lasair's filter exposes no template field. The service only reports the values and changes nothing because of them. The API contract version moves to 1.2.0. Migration 0017 adds the two columns to the alert table.
@@ -395,7 +397,8 @@ Initial release of the crossmatch service.
 - Postgres init race condition on startup.
 - diaSourceId reliability filtering.
 
-[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.26.3...HEAD
+[Unreleased]: https://github.com/scimma/crossmatch-service/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/scimma/crossmatch-service/compare/v0.26.3...v0.27.0
 [0.26.3]: https://github.com/scimma/crossmatch-service/compare/v0.26.2...v0.26.3
 [0.26.2]: https://github.com/scimma/crossmatch-service/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/scimma/crossmatch-service/compare/v0.26.0...v0.26.1
