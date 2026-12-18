@@ -14,6 +14,10 @@ and this project (mostly) adheres to [Semantic Versioning](https://semver.org/sp
 
 ## [Unreleased]
 
+### Added
+
+- Every published match, and every match at the API's `detail=full`, now says which instrument provided the difference-imaging template behind the object's alert (#142). Rubin began building some alerts against DECam templates, which produce more alerts and more false ones, and its v11.2 alert schema says which. The new top-level keys `templateInstrument` (for example `LSSTCam` or `DECam`) and `mixedInstruments` keep Rubin's own names and values. They come from the first broker delivery of the object that carries both; a later delivery fills them only while they are empty and never overwrites them. Both are always present and `null` when no broker supplied them, which is always the case for an object only Lasair delivered, since Lasair's filter exposes no template field. The service only reports the values and changes nothing because of them. The API contract version moves to 1.2.0. Migration 0017 adds the two columns to the alert table.
+
 ## [0.26.3] - 2026-12-18
 
 ### Fixed

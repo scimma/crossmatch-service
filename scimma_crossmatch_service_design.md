@@ -599,7 +599,7 @@ with stream.open(url, "w") as producer:
     producer.write(payload)   # plain dict → auto-serialized as JSON
 ```
 
-**Message payload**: Each published message is a JSON dict with eight generic top-level fields plus a catalog-specific `catalog_payload` object. The shape is assembled in `tasks/crossmatch.py` and published verbatim by `notifier/impl_hopskotch.py`. Example for a Gaia DR3 match:
+**Message payload**: Each published message is a JSON dict with generic top-level fields plus a catalog-specific `catalog_payload` object. The shape is assembled in `tasks/crossmatch.py` and published verbatim by `notifier/impl_hopskotch.py`. Example for a Gaia DR3 match:
 
 ```json
 {
@@ -619,11 +619,15 @@ with stream.open(url, "w") as producer:
         "ruwe": 1.08
     },
     "catalogs_skipped": [],
-    "partial": false
+    "partial": false,
+    "templateInstrument": "LSSTCam",
+    "mixedInstruments": false
 }
 ```
 
 The six identifying fields (`diaObjectId` through `separation_arcsec`) are generic across all catalogs. `catalogs_skipped` and `partial` are **batch-coverage** fields: `catalogs_skipped` is the sorted list of configured catalogs whose reads persistently failed in the batch that produced this match, and `partial` is `true` exactly when that list is non-empty (i.e. the crossmatch did not cover every configured catalog). They are **batch-level, not per-match** — every match published from the same batch carries the same values. A `partial: true` match means "this object was crossmatched against every catalog *except* those listed"; a consumer that needs full-coverage matches only should filter on `partial == false`. The `catalog_payload` object is catalog-specific: its keys are the **lowercased upstream-native column names** declared in `settings.CROSSMATCH_CATALOGS[*].payload_columns` for that catalog (see §7.3 for the per-catalog configuration). For example, a DES Y6 Gold match's `catalog_payload` carries `wavg_mag_psf_g`, `bdf_t`, `dnf_z`, etc. (DES's UPPERCASE upstream names lowercased at publish time); a SkyMapper DR4 match's `catalog_payload` carries `u_psf`, `raj2000`, `class_star`, etc. (the J2000 suffix is preserved because the upstream name is already lowercase). Values are coerced to JSON-native scalars at the publish boundary; missing values appear as JSON `null`, and the key set is stable per catalog regardless of per-row nulls.
+
+`templateInstrument` and `mixedInstruments` say which instrument provided the difference-imaging template behind the object's alert, so a consumer can tell matches on alerts built against DECam templates (which Rubin began deploying in late 2026, at a higher alert rate and a stricter real/bogus threshold) from those built against LSSTCam templates. They keep Rubin's own v11.2 `DiaSource` field names and values, unchanged. Both are **per object**, not per match: they come as one pair from the first broker delivery of the object that carries both, so every match of the object carries the same values. A later delivery fills them only while both are still null and never overwrites them. Both keys are always present and are `null` when no broker supplied the pair before the object's batch ran. ANTARES, Babamul and Fink forward the fields; Lasair's filter exposes none, so an object only Lasair delivered before its batch carries `null`. A published message is never re-sent when a later delivery fills the pair; the read-model API's `detail=full` (§6.x) reads the object's current pair and may show values the message lacked. The service does not act on either field.
 
 **Roman RAPID Rally matches** (`catalog_name` `roman_rapid_rally`, published only on clusters that switch the catalog on) carry preliminary, unvetted data, and nothing in the message itself says so. A stream consumer should know that the catalog covers only the Roman Rally fields, that its `source_id` is a Roman RAPID `diaObjectId` (unrelated to Rubin's `diaObjectId`) which a later upstream rebuild can remove, and that only the nearest Roman diaObject is published, which is often a single-detection fragment of a source RAPID split in several. Filter on `catalog_payload.ndiasources` (for example, at least 2) to keep only repeated detections.
 

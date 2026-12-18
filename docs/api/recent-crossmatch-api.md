@@ -235,11 +235,19 @@ from the object's `ra`/`dec` at the object level:
       "separation_arcsec": 0.5,
       "catalog_payload": {"phot_g_mean_mag": 18.3, "ruwe": 1.02, "...": "..."},
       "catalogs_skipped": [],
-      "partial": false
+      "partial": false,
+      "templateInstrument": "LSSTCam",
+      "mixedInstruments": false
     }
   ]
 }
 ```
+
+`templateInstrument` / `mixedInstruments` name the instrument that provided the
+alert's difference-imaging template (Rubin's v11.2 `DiaSource` fields), or are
+`null` when no broker supplied them. They are read from the object as it stands
+now, so this endpoint can show a pair that a broker delivered after the match
+was published, where the Hopskotch message itself carried `null`.
 
 Only the current match version per `(object, catalog, source)` is returned, so a
 re-matched object surfaces each match once, not once per version.
