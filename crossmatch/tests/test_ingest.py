@@ -66,3 +66,90 @@ def test_ingest_recovers_from_severed_connection():
     connection.connection.close()
     assert ingest_alert(_canonical(dia_id=9_100_000_777), "antares") is True
     assert Alert.objects.filter(lsst_diaObject_diaObjectId=9_100_000_777).exists()
+
+
+# --- Template instrument pair --------------------------------------------------
+#
+# The template pair is the one read-model value a later delivery may fill: the
+# first delivery carrying a pair sets it, and a later one fills it only while
+# the object still has neither. A held pair is never overwritten.
+
+LSSTCAM = {"template_instrument": "LSSTCam", "mixed_instruments": False}
+DECAM = {"template_instrument": "DECam", "mixed_instruments": False}
+
+
+def _with(pair, dia_id=9_100_000_001):
+    return {**_canonical(dia_id), **pair}
+
+
+def _stored_pair(dia_id=9_100_000_001):
+    return tuple(
+        Alert.objects.filter(lsst_diaObject_diaObjectId=dia_id)
+        .values_list("template_instrument", "mixed_instruments")
+        .get()
+    )
+
+
+@pytest.mark.django_db
+def test_first_delivery_stores_the_template_pair():
+    ingest_alert(_with(LSSTCAM), "antares")
+
+    assert _stored_pair() == ("LSSTCam", False)
+
+
+@pytest.mark.django_db
+def test_first_delivery_without_a_pair_stores_nulls():
+    ingest_alert(_canonical(), "lasair")
+
+    assert _stored_pair() == (None, None)
+
+
+@pytest.mark.django_db
+def test_later_broker_fills_an_empty_pair():
+    ingest_alert(_canonical(), "lasair")
+    ingest_alert(_with(DECAM), "antares")
+
+    assert _stored_pair() == ("DECam", False)
+
+
+@pytest.mark.django_db
+def test_later_broker_never_overwrites_a_held_pair():
+    ingest_alert(_with(LSSTCAM), "antares")
+    ingest_alert(_with(DECAM), "fink")
+
+    assert _stored_pair() == ("LSSTCam", False)
+
+
+@pytest.mark.django_db
+def test_same_broker_repeat_fills_an_empty_pair_without_a_new_delivery():
+    ingest_alert(_canonical(), "antares")
+    assert ingest_alert(_with(LSSTCAM), "antares") is False
+
+    assert _stored_pair() == ("LSSTCam", False)
+    assert AlertDelivery.objects.filter(broker="antares").count() == 1
+
+
+@pytest.mark.django_db
+def test_fill_leaves_status_and_queue_time_unchanged():
+    ingest_alert(_canonical(), "lasair")
+    queued = timezone.now()
+    Alert.objects.update(status=Alert.Status.QUEUED, queued_at=queued)
+
+    ingest_alert(_with(DECAM), "antares")
+
+    alert = Alert.objects.get()
+    assert (alert.status, alert.queued_at) == (Alert.Status.QUEUED, queued)
+    assert _stored_pair() == ("DECam", False)
+
+
+@pytest.mark.django_db
+def test_delivery_that_loses_the_create_race_still_fills_the_pair():
+    from unittest import mock
+
+    # A pairless delivery created the row between this delivery's fast-path
+    # read and its create, so get_or_create returns the existing row.
+    ingest_alert(_canonical(), "lasair")
+    with mock.patch.object(Alert.objects, "get", side_effect=Alert.DoesNotExist):
+        assert ingest_alert(_with(DECAM), "antares") is True
+
+    assert _stored_pair() == ("DECam", False)
