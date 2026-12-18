@@ -19,7 +19,7 @@ tags: [django, database, psycopg, close-old-connections, conn-health-checks, kaf
 # Broker consumers wedge on "the connection is closed" because the management-command loop never recycles the DB connection
 
 ## Problem
-The broker consumers (`lasair`, `antares`, `pittgoogle`, and since v0.19.0 `babamul`) run as long-lived Django
+The broker consumers (`lasair`, `antares`, `pittgoogle`, since v0.19.0 `babamul`, and since v0.25.0 `fink`) run as long-lived Django
 management-command loops (`run_*_ingest`) that call the shared
 `brokers.ingest_alert`. After Postgres severed the process's cached DB
 connection, every subsequent ingest raised psycopg's "the connection is closed"
@@ -92,7 +92,7 @@ because Celery recycles connections per task and the consumers did not.
 - Any new long-running Django loop that touches the ORM outside the request/task lifecycle (Kafka/pub-sub consumers, pollers, daemons, custom `manage.py` commands) must recycle connections per work unit with `close_old_connections()`. Route ORM writes through a shared helper (as the brokers do via `ingest_alert`) so the recycle lives in exactly one place.
 - Keep `CONN_HEALTH_CHECKS = True` set so reused connections self-heal after a server-side disconnect.
 - Regression test: `crossmatch/tests/test_ingest.py::test_ingest_recovers_from_severed_connection` severs the socket behind Django's back (`connection.connection.close()`) under `@pytest.mark.django_db(transaction=True)` — no wrapping atomic block, matching the consumers' autocommit context — then asserts the next `ingest_alert` succeeds. Verified the same setup raises "the connection is closed" without the fix.
-- A consumer that retries DB errors in place (`_ingest_with_retry` in `brokers/babamul/consumer.py`) must retry by calling `ingest_alert` again, so every attempt passes through the recycle; `tests/test_babamul_consumer.py` covers it.
+- A consumer that retries DB errors in place (`_ingest_with_retry` in `brokers/babamul/consumer.py` and `brokers/fink/consumer.py`) must retry by calling `ingest_alert` again, so every attempt passes through the recycle; `tests/test_babamul_consumer.py` and `tests/test_fink_consumer.py` cover it.
 
 ## Related Issues
 - Fixed in commit `fd75949`, landed via scimma/crossmatch-service#76 (merge `817ac14`).

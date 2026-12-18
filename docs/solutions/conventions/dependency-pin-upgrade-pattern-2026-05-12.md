@@ -84,9 +84,9 @@ If `requirements.base.txt` moves but `crossmatch/requirements.lock` is not regen
 
 Three pin sites updated in one atomic commit (this upgrade predates `crossmatch/requirements.lock`; the same bump today would also regenerate the lock, making it four):
 
-- `crossmatch/requirements.base.txt` line 12: `lsdb==0.8.1` → `lsdb==0.9.0`
-- `docker/docker-compose.yaml` line 353 (`dask-scheduler` `EXTRA_PIP_PACKAGES`): `"lsdb==0.8.1 numpy==2.4.2 pandas==2.3.3 s3fs"` → `"lsdb==0.9.0 ..."`
-- `docker/docker-compose.yaml` line 372 (`dask-worker` `EXTRA_PIP_PACKAGES`): identical string updated
+- `crossmatch/requirements.base.txt` (the `lsdb==` pin): `lsdb==0.8.1` → `lsdb==0.9.0`
+- `docker/docker-compose.yaml` (`dask-scheduler` `EXTRA_PIP_PACKAGES`): `"lsdb==0.8.1 numpy==2.4.2 pandas==2.3.3 s3fs"` → `"lsdb==0.9.0 ..."`
+- `docker/docker-compose.yaml` (`dask-worker` `EXTRA_PIP_PACKAGES`): identical string updated
 
 Pre-upgrade research confirmed that `lsdb.open_catalog` and `lsdb.from_dataframe` signatures were byte-identical between v0.8.1 and v0.9.0 (verified against the upstream `https://github.com/astronomy-commons/lsdb` release tags). No edits to `crossmatch/matching/catalog.py` or `crossmatch/tasks/crossmatch.py` were needed.
 
@@ -112,7 +112,7 @@ lsdb 0.12.0 requires hats 0.12 and nested-pandas 0.7.3 or later, and nested-pand
 
 ## Related
 
-- Gitops repo, `docs/solutions/runtime-errors/lsdb-hats-original-schema-version-skew.md` — the failure this guards against, seen for real: an lsdb 0.9.0 / hats 0.9.2 skew between the app and the Dask cluster raised an `original_schema` TypeError and silently mismarked alerts MATCHED.
+- Sibling gitops repo (`crossmatch-service-k8s-gitops`), `docs/solutions/runtime-errors/lsdb-hats-original-schema-version-skew.md` (in that repo, not this one) — the failure this guards against, seen for real: an lsdb 0.9.0 / hats 0.9.2 skew between the app and the Dask cluster raised an `original_schema` TypeError and silently mismarked alerts MATCHED.
 - `docs/brainstorms/2026-05-12-upgrade-lsdb-to-0-9-0-requirements.md` — requirements doc that drove the upgrade; states the fail-fast check's lsdb gap and the smoke run's load-bearing role explicitly.
 - `docs/plans/2026-05-12-001-refactor-lsdb-upgrade-0-9-0-plan.md` — executed plan; definitive line-numbered record of the three pin sites and the full verification checklist.
 - `docs/brainstorms/2026-04-20-fail-fast-dask-version-check-requirements.md` — background on why version drift causes opaque pickle failures.

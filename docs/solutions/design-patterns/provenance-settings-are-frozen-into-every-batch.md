@@ -7,7 +7,7 @@ problem_type: design_pattern
 component: background_job
 severity: medium
 applies_when:
-  - adding or flipping a setting that core/provenance.py reads (a broker switch such as PITTGOOGLE_ENABLED or BABAMUL_ENABLED, a catalog switch, the crossmatch radius, MIN_DIASOURCE_RELIABILITY)
+  - adding or flipping a setting that core/provenance.py reads (a broker switch such as PITTGOOGLE_ENABLED, BABAMUL_ENABLED or FINK_ENABLED, a catalog switch, the crossmatch radius, MIN_DIASOURCE_RELIABILITY)
   - planning a rollout or switch-off whose new value could reach celery workers while alerts are still ingested or queued
   - treating a broker switch as presentation only
 tags: [provenance, reliability-cuts, broker-switch, pittgoogle, babamul, rollout-ordering, crossmatch-batch]
@@ -36,7 +36,7 @@ The operational rule this branch adopted for Pitt-Google is in `docs/runbooks/pi
 
 The runbook gives the database query for that check.
 
-A code-level fix was considered and left for the maintainer. It would record the cut of every broker that delivered an alert in the batch, whatever the switch says now, while keeping the service-wide list (the API envelope, the web Brokers page) filtered to current brokers. It changes what stored provenance means, so it needs a decision rather than a review fix. It is recorded as an unapplied review finding on the pull request for branch `feat/pittgoogle-off-switch` (unmerged as of this writing).
+A code-level fix was considered and left for the maintainer. It would record the cut of every broker that delivered an alert in the batch, whatever the switch says now, while keeping the service-wide list (the API envelope, the web Brokers page) filtered to current brokers. It changes what stored provenance means, so it needs a decision rather than a review fix. It was recorded as an unapplied review finding on scimma/crossmatch-service#164, which merged without it, so `reliability_cuts()` still filters by the current switches.
 
 ## Why This Matters
 

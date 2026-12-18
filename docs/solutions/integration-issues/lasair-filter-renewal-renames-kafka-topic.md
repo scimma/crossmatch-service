@@ -27,7 +27,7 @@ In December 2026 the filter `SCiMMA_reliability_moderate` (filter 384, Lasair ac
 
 ## Symptoms
 
-- `BrokerSilent` for `broker="lasair"` the morning after a night Rubin observed. (Before 2026-12-17 the rule fired within hours, while another broker kept delivering.)
+- `BrokerSilent` for `broker="lasair"` the morning after a night Rubin observed. (The morning-after rule went live on DEV on 2026-12-17; until it is promoted, the older rule fires within hours, while another broker keeps delivering.)
 - The last Lasair delivery is at the same instant on DEV and PROD. That points at the topic, not at one cluster.
 - The consumer looks healthy. Its only log lines are rdkafka heartbeat and fetch timeouts, which an idle topic produces. They are noise, not the cause.
 

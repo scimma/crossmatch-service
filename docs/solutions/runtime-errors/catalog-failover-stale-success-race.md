@@ -20,7 +20,7 @@ tags: [failover, catalog-url-health, race-condition, celery, timestamps, select-
 
 ## Problem
 
-Catalog URL health (`crossmatch/matching/url_state.py`, table `catalog_url_health`) is shared by every Celery worker pod. A read or probe reports its outcome when it *finishes*, and reads take seconds to minutes. So the store can receive a success from a read that began before another worker recorded a failure of the same copy, or before another worker switched the catalog's current copy. `record_read_success` used to treat every success as current: it cleared the copy's failure and switched to it. Issue scimma/crossmatch-service#159; the fix is on branch `fix/stale-read-success-159` (merge pending at the time of writing).
+Catalog URL health (`crossmatch/matching/url_state.py`, table `catalog_url_health`) is shared by every Celery worker pod. A read or probe reports its outcome when it *finishes*, and reads take seconds to minutes. So the store can receive a success from a read that began before another worker recorded a failure of the same copy, or before another worker switched the catalog's current copy. `record_read_success` used to treat every success as current: it cleared the copy's failure and switched to it. Issue scimma/crossmatch-service#159; fixed in scimma/crossmatch-service#177 (merged 2026-12-17, released in v0.26.3).
 
 ## Root cause
 
