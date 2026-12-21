@@ -794,3 +794,56 @@ override is needed.
 
 Superseded on 2026-12-17: `BrokerSilent` became a morning-after check that
 covers every deployed consumer; see Step 9.
+
+### DEV overlap report (2026-12-16 to 2026-12-17)
+
+Run on 2026-12-20 for the window 2026-12-16T12:00Z to 2026-12-17T12:00Z, three
+days after it closed, so Fink's later deliveries had landed.
+
+| Objects delivered by | Objects | Fink also | Share |
+|---|---|---|---|
+| ANTARES, Lasair or Babamul | 4,521 | 920 | 20.3% |
+| only ANTARES | 2 | 1 | 50.0% |
+| only Lasair | 0 | 0 | - |
+| only Babamul | 134 | 0 | 0.0% |
+| unknown detection count (any) | 502 | 141 | 28.1% |
+
+Objects only Fink delivered: 0.
+
+### Step 10: PROD promotion (2026-12-17)
+
+Fink was switched on on PROD with gitops tag `prod-2026-12-17`. The PROD
+consumer started at 15:20:29Z on 2026-12-17.
+
+### Step 11: PROD night check (read 2026-12-20): keeps up
+
+The first full PROD night (2026-12-17 to 2026-12-18) was not read in time;
+the 16-hour queries no longer covered it. These figures are for the night of
+2026-12-19 to 2026-12-20, read at about 14:50Z on 2026-12-20.
+
+| Measure | Value |
+|---|---|
+| Fink messages (16 h) | about 357: 319 ingested, 10 re-deliveries, 28 below the cut |
+| Peak bandwidth | 97 KB/s |
+| Summed lag | 0 at every hourly reading through the night, 0 at the end |
+| Restarts | 0 |
+
+### Step 12: PROD overlap report (2026-12-18 to 2026-12-19)
+
+Run on 2026-12-20 for the window 2026-12-18T12:00Z to 2026-12-19T12:00Z, which
+starts after the PROD consumer started. That night was large: about 54,900
+Alerts by observation time.
+
+| Objects delivered by | Objects | Fink also | Share |
+|---|---|---|---|
+| ANTARES, Lasair or Babamul | 22,796 | 1,796 | 7.9% |
+| only ANTARES | 196 | 33 | 16.8% |
+| only Lasair | 0 | 0 | - |
+| only Babamul | 3,873 | 6 | 0.2% |
+| unknown detection count (any) | 11,999 | 67 | 0.6% |
+
+Objects only Fink delivered: 6.
+
+Fink's share is lower on PROD's large night than in DEV's smaller window
+(7.9% against 20.3%). In both windows Fink delivered almost none of the objects
+only Babamul delivered.
